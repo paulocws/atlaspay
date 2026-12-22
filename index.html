@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Atlas Play</title>
+<meta name="claude:search" content="Atlas Play, painel de testes de Pix. Mostra saldo, cria cobranças com QR Code, acompanha o pagamento e exibe cada chamada de API. Abre com dados de demonstração e se conecta ao ambiente de testes quando publicado com o servidor. Visual azul-céu e branco com detalhe laranja. Também serve como painel de gateway de pagamentos ou sandbox Pix.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1726);--ink:light-dark(#10223a,#e9f3fb);--soft:light-dark(#506378,#a4b8cb);--line:light-dark(#cfdce6,#29405a);--band:light-dark(#4fb3e8,#12456a);--panel:light-dark(#fff,#10223a);--hot:#ff7a1a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:Outfit,system-ui,sans-serif;font-weight:600;line-height:1.05;margin:0}
+h2{font-size:24px;margin-bottom:16px}p{margin:0}
+.band{padding:28px max(5vw,16px)}.in{max-width:1240px;margin:auto}
+button,input{font:inherit;color:inherit;min-height:44px;border-radius:8px}
+input{width:100%;padding:8px 12px;font-size:16px;background:var(--bg);border:1px solid var(--line)}
+button{padding:8px 16px;border:1px solid currentColor;background:none;font-weight:600;cursor:pointer}
+button.go{background:var(--hot);border-color:var(--hot);color:#10223a}button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+label{display:block;font-weight:500;font-size:14px;margin-bottom:14px}label input{margin-top:4px}
+.err{color:light-dark(#b3261e,#ffb4a9);font-weight:500;margin-top:10px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{background:var(--band)}
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.bar h1{font-size:32px}.mode{font-size:14px;font-weight:600}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:32px;margin-top:28px;align-items:end}
+.hero .num{font-size:clamp(40px,7vw,68px);margin:6px 0 10px}
+.card{background:var(--panel);border-radius:14px;padding:22px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+@media(max-width:680px){.hero{grid-template-columns:minmax(0,1fr);gap:22px}}
+@media(max-width:420px){.two{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header class="band top"><div class="in">
+  <div class="bar"><h1>Atlas Play</h1><div class="bar"><span class="mode" id="mode" role="status">Demonstração: dados fictícios</span><button id="connect" aria-expanded="false">Conectar ao sandbox</button></div></div>
+  <form id="login" class="card" style="margin-top:16px" hidden>
+    <label>Código de acesso do site<input id="code" type="password" autocomplete="current-password"></label>
+    <button class="go">Conectar</button><p class="err" id="loginErr" role="alert"></p>
+  </form>
+  <div class="hero">
+    <div><p>Saldo de teste</p><p class="num" id="bal">R$ 0,00</p><p id="sum"></p></div>
+    <form class="card" id="form">
+      <h2>Nova cobrança Pix</h2>
+      <div class="two"><label>Valor em reais<input id="value" inputmode="decimal" value="1,00" required></label>
+      <label>Cliente<input id="name" maxlength="80" value="Cliente de teste"></label></div>
+      <label>Descrição<input id="comment" maxlength="100" value="Teste Atlas Play"></label>
+      <button class="go" id="create">Gerar QR Code</button><p class="err" id="formErr" role="alert"></p>
+    </form>
+  </div>
+</div></header>
+
+<style>
+.pay{display:grid;grid-template-columns:240px minmax(0,1fr);gap:32px;align-items:center}
+#qr{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;aspect-ratio:1;display:grid;place-items:center;color:#10223a}
+#qr svg{width:100%;height:100%;display:block}
+.pay .num{font-size:44px;margin-bottom:6px}
+.br{font:13px/1.5 ui-monospace,monospace;overflow-wrap:anywhere;color:var(--soft);max-height:80px;overflow:auto;margin:12px 0}
+.act{display:flex;flex-wrap:wrap;gap:10px}
+.steps{display:flex;list-style:none;padding:0;margin:18px 0 0;gap:6px}
+.steps li{flex:1;border-top:6px solid var(--line);padding-top:8px;font-size:14px;color:var(--soft)}
+.steps .on{border-color:var(--hot);color:var(--ink);font-weight:600}
+@media(max-width:600px){.pay{grid-template-columns:minmax(0,1fr)}#qr{max-width:240px}}
+</style>
+<main>
+<section class="band"><div class="in">
+  <h2>Cobrança selecionada</h2>
+  <div class="pay"><div id="qr"></div><div>
+    <p class="num" id="cv"></p><p id="cd"></p>
+    <ol class="steps"><li id="s1">Criada</li><li id="s2">Aguardando pagamento</li><li id="s3">Paga</li></ol>
+    <p class="br" id="br"></p>
+    <div class="act"><button id="copy">Copiar código Pix</button><button id="check">Atualizar status</button><button id="sim" class="go">Simular pagamento</button><a id="link" target="_blank" rel="noopener" style="align-self:center;color:inherit" hidden>Abrir página de pagamento</a></div>
+    <p id="payMsg" role="status" style="margin-top:10px"></p>
+  </div></div>
+</div></section>
+
+<style>
+.low{border-top:1px solid var(--line)}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px}
+.row{display:flex;justify-content:space-between;gap:14px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:12px 6px;font-weight:400}
+.row small{display:block;color:var(--soft);font-size:13px}.row b{white-space:nowrap}
+.row[aria-current=true]{background:light-dark(#e3f3fc,#17385a)}
+details{border-bottom:1px solid var(--line)}summary{cursor:pointer;padding:12px 0;min-height:44px;font:14px/1.5 ui-monospace,monospace;overflow-wrap:anywhere}
+pre{overflow-x:auto;font-size:13px;margin:0 0 14px;padding:12px;background:light-dark(#eef7fc,#081120);border-radius:8px}
+@media(max-width:680px){.cols{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band low"><div class="in cols">
+  <div><h2>Cobranças</h2><div id="list"></div></div>
+  <div><h2>Chamadas da API</h2><p style="color:var(--soft);margin:-8px 0 8px">Abra uma linha para ver o que foi enviado e o que voltou.</p><div id="log"></div></div>
+</div></section>
+</main>
+<footer class="band low"><p class="in" style="color:var(--soft);font-size:14px">Ambiente de testes. Nenhum dinheiro real é movimentado. Atlas Play não é um banco nem uma instituição autorizada pelo Banco Central.</p></footer>
+
+<script src="qrcode.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),brl=c=>(c/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const uid=()=>'demo-'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const names={ACTIVE:'Aguardando',COMPLETED:'Paga',EXPIRED:'Expirada'};
+const mk=(value,name,comment,status,at)=>{const id=uid();return{id,value,name,comment,status,at,br:'DEMONSTRACAO-NAO-PAGAVEL-'+id,link:''}};
+const now=Date.now();
+let live=false,code='',busy=false,timer;
+let S={bal:1000099,sel:'',log:[],items:[mk(100,'Cliente de teste','Teste Atlas Play','ACTIVE',now),mk(4590,'Loja Exemplo','Pedido de exemplo','COMPLETED',now-36e5)]};
+S.sel=S.items[0].id;
+
+const addLog=(m,path,status,sent,got)=>{S.log.unshift({m,path,status,sent,got});S.log.length=Math.min(S.log.length,30)};
+async function api(m,path,body){
+  let r,d;
+  try{r=await fetch('/api/'+path,{method:m,headers:{'content-type':'application/json','x-atlas-code':code},body:body&&JSON.stringify(body)});d=await r.json()}
+  catch{throw Error('O servidor do Atlas Play não respondeu. A conexão só funciona no site publicado no Netlify.')}
+  addLog(m,'/api/'+path,r.status,body,d);
+  if(!r.ok)throw Error(d.error||'A chamada falhou ('+r.status+').');
+  return d;
+}
+const from=c=>({id:c.correlationID,value:+c.value||0,name:c.customer?.name||'',comment:c.comment||'',status:c.status,at:Date.parse(c.createdAt)||Date.now(),br:c.brCode||'',link:/^https:\/\//.test(c.paymentLinkUrl)?c.paymentLinkUrl:''});
+const cur=()=>S.items.find(x=>x.id===S.sel);
+const put=c=>{const i=S.items.findIndex(x=>x.id===c.id);i<0?S.items.unshift(c):S.items[i]={...S.items[i],...c}};
+
+function draw(){
+  $('mode').textContent=live?'Conectado ao sandbox da Woovi':'Demonstração: dados fictícios';
+  $('connect').textContent=live?'Desconectar':'Conectar ao sandbox';
+  $('bal').textContent=S.bal==null?'Indisponível':brl(S.bal);
+  const paid=S.items.filter(x=>x.status==='COMPLETED'),wait=S.items.filter(x=>x.status==='ACTIVE');
+  $('sum').textContent=paid.length+(paid.length===1?' paga':' pagas')+' e '+wait.length+' aguardando na lista';
+  const c=cur();
+  $('cv').textContent=c?brl(c.value):'Nenhuma cobrança';
+  $('cd').textContent=c?[c.name,c.comment].filter(Boolean).join(' · '):'Gere um QR Code para começar.';
+  $('br').textContent=c?.br||'';
+  $('s1').className=c?'on':'';$('s2').className=c?'on':'';$('s3').className=c?.status==='COMPLETED'?'on':'';
+  $('s2').textContent=c?.status==='EXPIRED'?'Expirada':'Aguardando pagamento';
+  $('copy').disabled=!c?.br;$('check').hidden=!live;$('check').disabled=!c;
+  $('sim').hidden=live;$('sim').disabled=c?.status!=='ACTIVE';
+  $('link').hidden=!c?.link;if(c?.link)$('link').href=c.link;
+  $('qr').textContent='';
+  if(c?.br)try{const q=qrcode(0,'M');q.addData(c.br);q.make();$('qr').innerHTML=q.createSvgTag({scalable:true,margin:0})}catch{$('qr').textContent='QR indisponível. Use o código.'}
+  $('list').innerHTML=S.items.map(x=>`<button class="row" data-id="${esc(x.id)}" aria-current="${x.id===S.sel}"><span>${esc(x.name||x.comment||'Sem nome')}<small>${esc(names[x.status]||x.status)}, ${new Date(x.at).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}</small></span><b>${brl(x.value)}</b></button>`).join('')||'<p>Nenhuma cobrança ainda.</p>';
+  $('log').innerHTML=S.log.map(l=>`<details><summary>${esc(l.m)} ${esc(l.path)} · ${esc(l.status)}</summary><pre>${esc(JSON.stringify({enviado:l.sent??null,recebido:l.got},null,2))}</pre></details>`).join('')||'<p>Gere uma cobrança para ver a primeira chamada.</p>';
+}
+async function load(){
+  const c=await api('GET','charges');
+  S.items=(c.charges||[]).map(from);S.sel=S.items[0]?.id||'';
+  try{const a=await api('GET','balance');S.bal=a.balance}catch{S.bal=null}
+}
+async function check(quiet){
+  const c=cur();if(!live||!c||busy)return;busy=true;
+  try{const was=c.status,d=await api('GET','charges/'+encodeURIComponent(c.id));put(from(d.charge));
+    const st=S.items.find(x=>x.id===c.id).status;
+    if(st==='COMPLETED'&&was!==st){$('payMsg').textContent='Pagamento confirmado.';try{S.bal=(await api('GET','balance')).balance}catch{}}
+    else if(!quiet)$('payMsg').textContent='Status: '+(names[st]||st)+'.'}
+  catch(e){$('payMsg').textContent=e.message}
+  busy=false;draw();
+}
+function poll(){clearInterval(timer);if(!live)return;let n=0;timer=setInterval(()=>{if(++n>60)return clearInterval(timer);if(!document.hidden&&cur()?.status==='ACTIVE')check(true)},5000)}
+
+$('connect').onclick=()=>{if(live){location.reload();return}const h=$('login').hidden=!$('login').hidden;$('connect').setAttribute('aria-expanded',!h);if(!h)$('code').focus()};
+$('login').onsubmit=async e=>{e.preventDefault();$('loginErr').textContent='';code=$('code').value;const old=S;S={bal:null,sel:'',log:[],items:[]};
+  try{await load();live=true;$('login').hidden=true;$('code').value='';$('payMsg').textContent='';poll()}catch(x){S=old;code='';$('loginErr').textContent=x.message}draw()};
+$('form').onsubmit=async e=>{e.preventDefault();$('formErr').textContent='';
+  const raw=$('value').value.trim().replace(/^R\$\s*/,''),norm=raw.includes(',')?raw.replace(/\./g,'').replace(',','.'):raw;
+  const v=/^\d+(\.\d{1,2})?$/.test(norm)?Math.round(norm*100):0;
+  if(v<1||v>1e6){$('formErr').textContent='Digite um valor entre R$ 0,01 e R$ 10.000,00.';return}
+  const body={value:v,name:$('name').value.trim(),comment:$('comment').value.trim()};$('create').disabled=true;
+  try{let c;if(live)c=from((await api('POST','charges',body)).charge);
+    else{c=mk(v,body.name,body.comment,'ACTIVE',Date.now());addLog('POST','/api/charges','demonstração',body,{charge:{correlationID:c.id,value:v,status:'ACTIVE'}})}
+    if(live&&!c.name)c.name=body.name;
+    put(c);S.sel=c.id;$('payMsg').textContent='Cobrança criada.';poll()}catch(x){$('formErr').textContent=x.message}
+  $('create').disabled=false;draw()};
+$('sim').onclick=()=>{const c=cur();if(live||c?.status!=='ACTIVE')return;c.status='COMPLETED';S.bal+=c.value;addLog('AVISO','OPENPIX:CHARGE_COMPLETED','demonstração',undefined,{event:'OPENPIX:CHARGE_COMPLETED',charge:{correlationID:c.id,value:c.value,status:'COMPLETED'}});$('payMsg').textContent='Pagamento simulado nesta tela.';draw()};
+$('check').onclick=()=>check(false);
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(cur().br);$('payMsg').textContent='Código copiado.'}catch{$('payMsg').textContent='Não deu para copiar. Selecione o código acima.'}};
+$('list').onclick=e=>{const b=e.target.closest('[data-id]');if(b){S.sel=b.dataset.id;$('payMsg').textContent='';draw();poll()}};
+const hot=window.claude?.hot,F=['value','name','comment'];
+hot?.snapshot?.(()=>live?{}:{S,f:F.map(i=>$(i).value)});
+const start=d=>{if(d?.S){S=d.S;F.forEach((i,n)=>$(i).value=d.f[n])}draw()};
+hot?.ready?hot.ready(start):start(hot?.data);
+}
+</script>
+</body>
+</html>
