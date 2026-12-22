@@ -1,0 +1,1 @@
+qr($("heroQr"), "EXEMPLO-NAO-PAGAVEL-ATLAS-PAY");

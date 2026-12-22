@@ -1,31 +1,41 @@
 # Atlas Pay
 
-Painel para testar cobranças Pix no **sandbox** da Woovi. Não movimenta dinheiro real.
+Gateway de cobranças Pix sobre a Woovi. **Travado no sandbox**: não movimenta dinheiro real.
 
-## Publicar
+| Endereço | Para quem |
+|---|---|
+| `/` | Página inicial |
+| `/painel` | Lojista: cobranças, chaves de API, webhook, senha |
+| `/admin` | Você: aprovar lojistas, taxas, auditoria |
+| `/pagar/:id` | Cliente final: QR Code e confirmação |
+| `/docs` | Desenvolvedores: documentação da API |
 
-1. Crie um repositório novo no GitHub e envie estes arquivos.
-2. No Netlify, crie um site a partir desse repositório. Arrastar a pasta para o Netlify não serve, porque o servidor (`netlify/functions`) não é publicado.
-3. No site do Netlify, em variáveis de ambiente, cadastre:
-   - `WOOVI_APP_ID`: a chave AppID da API do sandbox (Woovi > API/Plugins)
-   - `ATLAS_CODE`: um código de acesso criado por você, com 12 caracteres ou mais
-4. Publique de novo para as variáveis valerem.
-5. Abra o site, clique em **Conectar ao sandbox** e digite o `ATLAS_CODE`.
+## Variáveis no Netlify
 
-Nunca coloque a chave da Woovi no código, no GitHub ou em conversas.
+- `WOOVI_APP_ID`: AppID da API do sandbox
+- `ATLAS_CODE`: código do administrador, 12 caracteres ou mais
 
-## O que faz
+Depois de mudar uma variável, faça um novo deploy. Nunca coloque chaves no código.
 
-- Mostra o saldo da conta de teste
-- Cria cobrança Pix com QR Code e copia e cola
-- Consulta o status a cada 5 segundos, por até 5 minutos
-- Mostra o que foi enviado e recebido em cada chamada
+## Primeiros passos
 
-Sem conexão, abre em modo demonstração, com dados fictícios.
+1. Entre em `/admin` com o `ATLAS_CODE`. Em Configuração, ative o aviso da Woovi.
+2. Crie uma conta de lojista em `/painel` e aprove em `/admin`.
+3. Gere uma cobrança. Para simular o pagamento, abra a cobrança no painel da Woovi.
 
-## Ainda não faz
+## Código
 
-- Receber webhook (o status vem por consulta)
-- Cadastro de lojistas, contas BaaS e divisão de taxas
-- Enviar Pix
-- Produção: o endereço está travado no sandbox
+- `netlify/functions/api.mjs`: rotas e controle de acesso
+- `lib/security.mjs`: senhas (scrypt), limites, validações, webhooks assinados
+- `lib/charges.mjs`: criação, baixa e totais
+- `lib/store.mjs`: Netlify Blobs
+- `npm test`: testes automáticos
+
+## Antes de usar dinheiro real
+
+- Conta própria por lojista (BaaS) e taxa pelo Split Partner da Woovi. Hoje tudo cai em uma conta só, e a taxa é apenas calculada.
+- Contrato com a instituição autorizada e revisão jurídica
+- Banco de dados transacional (PostgreSQL) no lugar do Netlify Blobs, com backup
+- Confirmação de e-mail e verificação em duas etapas
+- Nova tentativa automática de webhooks e conciliação diária
+- Termos de uso, política de privacidade (LGPD) e teste de invasão independente

@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Painel | Atlas Pay</title>
+<meta name="description" content="Painel do lojista Atlas Pay.">
+<meta name="theme-color" content="#04261a">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono&family=Sora:wght@600&display=swap">
+<link rel="stylesheet" href="/style.css">
+<script src="/qrcode.js" defer></script>
+<script src="/common.js" defer></script>
+<script src="/painel.js" defer></script>
+</head>
+<body>
+<div class="gate" id="gate" hidden>
+<aside><a class="brand" href="/"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#4be3a2"/><path d="M9 30L20 9l11 21M15 24h10" fill="none" stroke="#04261a" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Atlas Pay</a><h1>Suas cobranças Pix em um só lugar</h1><p>Ambiente de testes. Nenhum dinheiro real é movimentado.</p></aside>
+<main>
+<form id="login"><h2>Entrar</h2><label>E-mail<input name="email" type="email" autocomplete="username" required></label><label>Senha<input name="password" type="password" autocomplete="current-password" required></label><p class="ok" id="loginOk" role="status"></p><p class="err" role="alert"></p><button type="submit" class="main">Entrar</button><p class="swap">Ainda não tem conta? <button type="button" class="link" data-go="signup">Criar conta</button></p><p class="hint swap">Esqueceu a senha? Peça um link ao administrador.</p></form>
+<form id="signup" hidden><h2>Criar conta de teste</h2><label>Seu nome<input name="name" autocomplete="name" maxlength="80" required></label><label>Nome da empresa<input name="company" autocomplete="organization" maxlength="80" required></label><label>CNPJ<input name="cnpj" maxlength="18" required></label><label>E-mail<input name="email" type="email" autocomplete="username" required></label><label>Senha <span class="hint">(12 caracteres ou mais)</span><input name="password" type="password" autocomplete="new-password" minlength="12" required></label><p class="err" role="alert"></p><button type="submit" class="main">Criar conta</button><p class="hint swap">Usamos estes dados só para criar e analisar sua conta neste ambiente de testes.</p><p class="swap">Já tem conta? <button type="button" class="link" data-go="login">Entrar</button></p></form>
+<form id="reset" hidden><h2>Nova senha</h2><label>Senha nova <span class="hint">(12 caracteres ou mais)</span><input name="password" type="password" autocomplete="new-password" minlength="12" required></label><p class="err" role="alert"></p><button type="submit" class="main">Salvar senha</button></form>
+</main></div>
+<div id="app" hidden><div class="test">Ambiente de testes. Nenhum dinheiro real é movimentado.</div><div class="app">
+<aside class="side"><a class="brand" href="/"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#4be3a2"/><path d="M9 30L20 9l11 21M15 24h10" fill="none" stroke="#04261a" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Atlas Pay</a><nav aria-label="Painel" id="menu"><button data-v="inicio">Início</button><button data-v="cobrancas">Cobranças</button><button data-v="integracao">Integração</button><button data-v="conta">Conta</button></nav><button id="out">Sair</button></aside>
+<main class="work"><div class="in"><div class="head"><h1 id="title"></h1><button class="main" id="new">Nova cobrança</button></div><p class="warn" id="pend" hidden>Sua conta está em análise. Você poderá criar cobranças e chaves assim que o administrador aprovar.</p><p class="err" id="appErr" role="alert"></p><div id="view"></div></div></main>
+</div></div>
+<dialog id="dNew"><form id="fNew"><h2>Nova cobrança</h2><label>Valor em reais<input name="value" inputmode="decimal" placeholder="25,90" required></label><label>Descrição<input name="description" maxlength="100"></label><label>Cliente<input name="customer" maxlength="80"></label><label>Referência <span class="hint">(número do pedido, por exemplo)</span><input name="reference" maxlength="60"></label><p class="err" role="alert"></p><div class="acts end"><button type="button" data-close>Cancelar</button><button type="submit" class="main">Gerar cobrança</button></div></form></dialog>
+<dialog id="dSee"><div id="see"></div></dialog>
+</body>
+</html>

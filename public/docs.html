@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Documentação da API | Atlas Pay</title>
+<meta name="description" content="Como criar cobranças Pix e receber avisos pela API do Atlas Pay.">
+<meta name="theme-color" content="#04261a">
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono&family=Sora:wght@600&display=swap">
+<link rel="stylesheet" href="/style.css">
+<script src="/common.js" defer></script>
+<script src="/docs.js" defer></script>
+</head>
+<body>
+<div class="test">Ambiente de testes. Nenhum dinheiro real é movimentado.</div>
+<header class="dark pad"><div class="in nav"><a class="brand" href="/"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#4be3a2"/><path d="M9 30L20 9l11 21M15 24h10" fill="none" stroke="#04261a" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Atlas Pay</a><nav aria-label="Principal"><a href="/">Início</a><a class="btn bright small" href="/painel">Abrir painel</a></nav></div></header>
+<main class="pad sec"><div class="in docs"><h1>API do Atlas Pay</h1><p>Valores sempre em centavos: R$ 45,90 é <code>4590</code>. Chame a API só pelo seu servidor e nunca coloque a chave num site ou aplicativo.</p>
+<section><h2>Autenticação</h2><p>Crie uma chave em Painel, Integração. Ela aparece uma única vez.</p><pre><code>Authorization: Bearer atl_test_sua_chave</code></pre></section>
+<section><h2>Criar uma cobrança</h2><p>Só <code>value</code> é obrigatório. Envie uma <code>Idempotency-Key</code> única por pedido para poder repetir sem duplicar.</p><pre><code>curl -X POST <span class="host"></span>/api/v1/charges \
+  -H "Authorization: Bearer $ATLAS_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: pedido-1042" \
+  -d '{"value":4590,"description":"Pedido 1042","reference":"1042"}'</code></pre></section>
+<section><h2>Resposta</h2><p>Mostre <code>br_code</code> como QR Code ou envie o cliente para <code>checkout_url</code>.</p><pre><code>{
+  "id": "6e2ff3d3-45d3-4f6f-9f18-257688c4345c",
+  "value": 4590,
+  "fee": 45,
+  "net": 4545,
+  "status": "ACTIVE",
+  "reference": "1042",
+  "br_code": "000201...",
+  "checkout_url": "<span class="host"></span>/pagar/6e2ff3d3-..."
+}</code></pre></section>
+<section><h2>Consultar</h2><pre><code>GET /api/v1/charges/{id}
+GET /api/v1/charges        as 50 mais recentes</code></pre><p></p><p>O <code>status</code> pode ser <code>ACTIVE</code> (aguardando), <code>COMPLETED</code> (paga) ou <code>EXPIRED</code> (expirada).</p></section>
+<section><h2>Webhook</h2><p>Quando uma cobrança é paga, enviamos um POST <code>charge.paid</code> para o seu endereço. Responda com status 200 em até 5 segundos. Se falhar, reenvie pelo painel: ainda não há nova tentativa automática. O mesmo aviso pode chegar mais de uma vez, então confira o <code>data.id</code> antes de dar baixa.</p><p>Confira a assinatura do cabeçalho <code>x-atlas-signature</code> usando o corpo exatamente como chegou:</p><pre><code>import { createHmac, timingSafeEqual } from "node:crypto";
+
+function valido(corpo, cabecalho, segredo) {
+  const p = Object.fromEntries(cabecalho.split(",").map((x) =&gt; x.split("=")));
+  if (Math.abs(Date.now() / 1000 - p.t) &gt; 300) return false;
+  const certo = createHmac("sha256", segredo).update(p.t + "." + corpo).digest("hex");
+  return p.v1?.length === certo.length &amp;&amp; timingSafeEqual(Buffer.from(p.v1), Buffer.from(certo));
+}</code></pre></section>
+<section><h2>Erros e limites</h2><p>Erros voltam como <code>{"error": "mensagem"}</code>. São 120 chamadas por minuto por chave.</p><div class="scroll"><table><thead><tr><th>Código</th><th>Significado</th></tr></thead><tbody><tr><td>400</td><td>Dado inválido</td></tr><tr><td>401</td><td>Chave ausente ou revogada</td></tr><tr><td>403</td><td>Conta inativa</td></tr><tr><td>409</td><td>Idempotency-Key em uso ou repetida com outro valor</td></tr><tr><td>429</td><td>Muitas chamadas</td></tr><tr><td>502</td><td>O provedor Pix não respondeu ou recusou</td></tr></tbody></table></div></section>
+</div></main><footer class="foot pad"><div class="in"><p>Atlas Pay está em fase de testes e não é uma instituição autorizada pelo Banco Central.</p></div></footer>
+</body>
+</html>
