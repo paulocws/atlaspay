@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Atlas Play</title>
-<meta name="claude:search" content="Atlas Play, painel de testes de Pix. Mostra saldo, cria cobranças com QR Code, acompanha o pagamento e exibe cada chamada de API. Abre com dados de demonstração e se conecta ao ambiente de testes quando publicado com o servidor. Visual azul-céu e branco com detalhe laranja. Também serve como painel de gateway de pagamentos ou sandbox Pix.">
+<title>Atlas Pay</title>
+<meta name="claude:search" content="Atlas Pay, painel de testes de Pix. Mostra saldo, cria cobranças com QR Code, acompanha o pagamento e exibe cada chamada de API. Abre com dados de demonstração e se conecta ao ambiente de testes quando publicado com o servidor. Visual azul-céu e branco com detalhe laranja. Também serve como painel de gateway de pagamentos ou sandbox Pix.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@600&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0b1726);--ink:light-dark(#10223a,#e9f3fb);--soft:light-dark(#506378,#a4b8cb);--line:light-dark(#cfdce6,#29405a);--band:light-dark(#4fb3e8,#12456a);--panel:light-dark(#fff,#10223a);--hot:#ff7a1a}
@@ -38,7 +38,7 @@ label{display:block;font-weight:500;font-size:14px;margin-bottom:14px}label inpu
 @media(max-width:420px){.two{grid-template-columns:minmax(0,1fr)}}
 </style>
 <header class="band top"><div class="in">
-  <div class="bar"><h1>Atlas Play</h1><div class="bar"><span class="mode" id="mode" role="status">Demonstração: dados fictícios</span><button id="connect" aria-expanded="false">Conectar ao sandbox</button></div></div>
+  <div class="bar"><h1>Atlas Pay</h1><div class="bar"><span class="mode" id="mode" role="status">Demonstração: dados fictícios</span><button id="connect" aria-expanded="false">Conectar ao sandbox</button></div></div>
   <form id="login" class="card" style="margin-top:16px" hidden>
     <label>Código de acesso do site<input id="code" type="password" autocomplete="current-password"></label>
     <button class="go">Conectar</button><p class="err" id="loginErr" role="alert"></p>
@@ -49,7 +49,7 @@ label{display:block;font-weight:500;font-size:14px;margin-bottom:14px}label inpu
       <h2>Nova cobrança Pix</h2>
       <div class="two"><label>Valor em reais<input id="value" inputmode="decimal" value="1,00" required></label>
       <label>Cliente<input id="name" maxlength="80" value="Cliente de teste"></label></div>
-      <label>Descrição<input id="comment" maxlength="100" value="Teste Atlas Play"></label>
+      <label>Descrição<input id="comment" maxlength="100" value="Teste Atlas Pay"></label>
       <button class="go" id="create">Gerar QR Code</button><p class="err" id="formErr" role="alert"></p>
     </form>
   </div>
@@ -94,7 +94,7 @@ pre{overflow-x:auto;font-size:13px;margin:0 0 14px;padding:12px;background:light
   <div><h2>Chamadas da API</h2><p style="color:var(--soft);margin:-8px 0 8px">Abra uma linha para ver o que foi enviado e o que voltou.</p><div id="log"></div></div>
 </div></section>
 </main>
-<footer class="band low"><p class="in" style="color:var(--soft);font-size:14px">Ambiente de testes. Nenhum dinheiro real é movimentado. Atlas Play não é um banco nem uma instituição autorizada pelo Banco Central.</p></footer>
+<footer class="band low"><p class="in" style="color:var(--soft);font-size:14px">Ambiente de testes. Nenhum dinheiro real é movimentado. Atlas Pay não é um banco nem uma instituição autorizada pelo Banco Central.</p></footer>
 
 <script src="qrcode.js"></script>
 <script>
@@ -106,14 +106,14 @@ const names={ACTIVE:'Aguardando',COMPLETED:'Paga',EXPIRED:'Expirada'};
 const mk=(value,name,comment,status,at)=>{const id=uid();return{id,value,name,comment,status,at,br:'DEMONSTRACAO-NAO-PAGAVEL-'+id,link:''}};
 const now=Date.now();
 let live=false,code='',busy=false,timer;
-let S={bal:1000099,sel:'',log:[],items:[mk(100,'Cliente de teste','Teste Atlas Play','ACTIVE',now),mk(4590,'Loja Exemplo','Pedido de exemplo','COMPLETED',now-36e5)]};
+let S={bal:1000099,sel:'',log:[],items:[mk(100,'Cliente de teste','Teste Atlas Pay','ACTIVE',now),mk(4590,'Loja Exemplo','Pedido de exemplo','COMPLETED',now-36e5)]};
 S.sel=S.items[0].id;
 
 const addLog=(m,path,status,sent,got)=>{S.log.unshift({m,path,status,sent,got});S.log.length=Math.min(S.log.length,30)};
 async function api(m,path,body){
   let r,d;
   try{r=await fetch('/api/'+path,{method:m,headers:{'content-type':'application/json','x-atlas-code':code},body:body&&JSON.stringify(body)});d=await r.json()}
-  catch{throw Error('O servidor do Atlas Play não respondeu. A conexão só funciona no site publicado no Netlify.')}
+  catch{throw Error('O servidor do Atlas Pay não respondeu. A conexão só funciona no site publicado no Netlify.')}
   addLog(m,'/api/'+path,r.status,body,d);
   if(!r.ok)throw Error(d.error||'A chamada falhou ('+r.status+').');
   return d;

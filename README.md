@@ -1,4 +1,4 @@
-# Atlas Play
+# Atlas Pay
 
 Painel para testar cobranças Pix no **sandbox** da Woovi. Não movimenta dinheiro real.
 

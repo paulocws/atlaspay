@@ -1,4 +1,4 @@
-// Servidor do Atlas Play. A chave da Woovi fica só aqui, nunca no navegador.
+// Servidor do Atlas Pay. A chave da Woovi fica só aqui, nunca no navegador.
 // Travado no ambiente de testes: trocar para produção exige revisão de segurança.
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 
@@ -86,7 +86,7 @@ export default async (req) => {
       const d = await woovi("POST", "/charge", {
         correlationID: randomUUID(),
         value: b.value,
-        comment: text || "Teste Atlas Play",
+        comment: text || "Teste Atlas Pay",
       });
       return json({ charge: clean(d.charge, d.brCode) }, 201);
     }
