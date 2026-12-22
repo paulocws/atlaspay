@@ -34,7 +34,7 @@ function show(v) {
 onSubmit($("login"), async (d) => { await api("POST", "auth/admin", d); $("login").reset(); await load(); });
 $("menu").onclick = (e) => { if (e.target.dataset.v) show(e.target.dataset.v); };
 $("reload").onclick = () => run(load);
-$("out").onclick = () => run(async () => { await api("POST", "auth/logout"); location.reload(); });
+$("out").onclick = () => run(async () => { await api("POST", "auth/logout", { role: "admin" }); location.reload(); });
 document.querySelector("[data-close]").onclick = () => $("dEdit").close();
 $("view").onclick = (e) => {
   const d = e.target.dataset, f = $("fEdit").elements;

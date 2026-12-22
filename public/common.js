@@ -50,3 +50,24 @@ const toCents = (v) => {
   if (!/^\d+(\.\d{1,2})?$/.test(n)) throw Error("Digite um valor como 25,90.");
   return Math.round(n * 100);
 };
+
+// Botão "Mostrar" em todo campo de senha, inclusive nos que aparecem depois.
+function eyes(root) {
+  for (const i of root.querySelectorAll("input[type=password]:not([data-eye])")) {
+    i.dataset.eye = "1";
+    const b = Object.assign(document.createElement("button"), { type: "button", className: "link eye", textContent: "Mostrar" });
+    b.setAttribute("aria-label", "Mostrar senha");
+    b.onclick = (e) => {
+      e.preventDefault();
+      const on = i.type === "password";
+      i.type = on ? "text" : "password";
+      b.textContent = on ? "Ocultar" : "Mostrar";
+      b.setAttribute("aria-label", on ? "Ocultar senha" : "Mostrar senha");
+    };
+    i.closest("label").after(b);
+  }
+}
+document.addEventListener("DOMContentLoaded", () => {
+  eyes(document);
+  new MutationObserver(() => eyes(document)).observe(document.body, { childList: true, subtree: true });
+});

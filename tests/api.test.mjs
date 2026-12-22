@@ -97,10 +97,20 @@ test("trocar ou redefinir a senha derruba as sessões antigas", async () => {
   const m = (await call("GET", "admin/overview", null, { cookie: admin })).data.merchants.find((x) => x.email === acc(1).email);
   const { url } = (await call("POST", `admin/merchants/${m.id}/reset`, {}, { cookie: admin })).data;
   const token = url.split("#reset-")[1];
-  assert.equal((await call("POST", "auth/reset", { token, password: "senha-nova-789x" })).status, 200);
+  assert.equal((await call("POST", "auth/reset/check", { token })).data.email, acc(1).email);
+  const back = await call("POST", "auth/reset", { token, password: "senha-nova-789x" });
+  assert.equal((await call("GET", "me", null, { cookie: back.cookie })).status, 200);
   assert.equal((await call("POST", "auth/reset", { token, password: "senha-nova-789x" })).status, 400);
   assert.equal((await call("GET", "me", null, { cookie: a })).status, 401);
   assert.equal((await call("POST", "auth/login", { email: acc(1).email, password: "senha-nova-789x" })).status, 200);
+});
+test("administrador e lojista ficam conectados ao mesmo tempo no mesmo navegador", async () => {
+  const s = await call("POST", "auth/login", { email: acc(2).email, password: acc(2).password });
+  const both = s.cookie + "; " + admin;
+  assert.equal((await call("GET", "me", null, { cookie: both })).status, 200);
+  assert.equal((await call("GET", "admin/overview", null, { cookie: both })).status, 200);
+  await call("POST", "auth/logout", { role: "admin" }, { cookie: s.cookie });
+  assert.equal((await call("GET", "me", null, { cookie: both })).status, 200);
 });
 test("bloquear corta o acesso; sair encerra a sessão", async () => {
   const s = (await call("POST", "auth/login", { email: acc(2).email, password: acc(2).password })).cookie;

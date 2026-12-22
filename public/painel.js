@@ -19,10 +19,9 @@ async function open(data) {
 onSubmit($("login"), async (d) => { $("loginOk").textContent = ""; await open(await api("POST", "auth/login", d)); $("login").reset(); });
 onSubmit($("signup"), async (d) => { await open(await api("POST", "auth/signup", d)); $("signup").reset(); });
 onSubmit($("reset"), async (d) => {
-  await api("POST", "auth/reset", { token: resetToken, password: d.password });
+  await open(await api("POST", "auth/reset", { token: resetToken, password: d.password }));
+  resetToken = "";
   $("reset").reset();
-  gate("login");
-  $("loginOk").textContent = "Senha trocada. Entre com a nova.";
 });
 
 async function run(fn) {
@@ -140,6 +139,10 @@ $("out").onclick = () => run(async () => { await api("POST", "auth/logout"); loc
 
 (async () => {
   const h = location.hash;
-  if (h.startsWith("#reset-")) { resetToken = h.slice(7); history.replaceState(null, "", "/painel"); return gate("reset"); }
+  if (h.startsWith("#reset-")) { resetToken = h.slice(7); history.replaceState(null, "", "/painel"); gate("reset");
+    try { $("reset").elements.email.value = (await api("POST", "auth/reset/check", { token: resetToken })).email; }
+    catch (e) { gate("login"); $("login").querySelector(".err").textContent = e.message; }
+    return;
+  }
   try { await open(await api("GET", "me")); } catch { gate(h === "#criar" ? "signup" : "login"); }
 })();

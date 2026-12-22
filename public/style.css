@@ -111,3 +111,6 @@ dialog h2{font-size:24px;margin-bottom:18px}.acts{display:flex;flex-wrap:wrap;ga
 .shield{width:min(250px,60%);margin-top:36px;display:block}
 .row+form{border-top:1px solid var(--line);padding-top:18px}
 @media(max-width:600px){.st td:last-child{grid-column:1/-1;text-align:left;padding-top:6px}}
+.gate form .eye,.eye{width:auto;margin:-14px 0 8px;font-size:14px;display:block}
+.away{position:absolute;left:-9999px;width:1px;height:1px}
+input[readonly]{background:var(--pale)}

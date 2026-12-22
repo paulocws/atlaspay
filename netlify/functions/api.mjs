@@ -6,39 +6,43 @@ import { audit, createCharge, deliver, find, sync, totals, view } from "../../li
 import { balance, woovi } from "../../lib/woovi.mjs";
 
 const { fail, sha } = sec;
-const COOKIE = "__Host-atlas";
+// Um cookie para cada papel: entrar como administrador não derruba o painel, e vice-versa.
+const COOKIE = { user: "__Host-atlas", admin: "__Host-atlas-admin" };
 const HOURS = { user: 8, admin: 2 };
 const EVENT = "OPENPIX:CHARGE_COMPLETED";
 
 const json = (data, status = 200, headers = {}) =>
   Response.json(data, { status, headers: { "cache-control": "no-store", "x-content-type-options": "nosniff", ...headers } });
-const cookie = (value, age) => ({ "set-cookie": `${COOKIE}=${value}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${age}` });
+const cookie = (role, value, age) => ({ "set-cookie": `${COOKIE[role]}=${value}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${age}` });
 
 async function openSession(data) {
   const t = sec.token();
   const age = HOURS[data.role] * 3600;
   await store.set(`sess/${sha(t)}`, { ...data, exp: Date.now() + age * 1000 });
-  return cookie(t, age);
+  return cookie(data.role, t, age);
 }
-const sessionKey = (req) => {
-  const m = (req.headers.get("cookie") || "").match(/(?:^|;\s*)__Host-atlas=([\w-]{43})(?:;|$)/);
-  return m && `sess/${sha(m[1])}`;
+const sessionKey = (req, role) => {
+  for (const part of (req.headers.get("cookie") || "").split(";")) {
+    const [name, value] = part.trim().split("=");
+    if (name === COOKIE[role] && /^[\w-]{43}$/.test(value)) return `sess/${sha(value)}`;
+  }
+  return null;
 };
-async function readSession(req) {
-  const key = sessionKey(req);
+async function readSession(req, role) {
+  const key = sessionKey(req, role);
   const s = key && (await store.get(key));
   if (!s) return null;
   if (s.exp < Date.now()) { await store.del(key); return null; }
   return s;
 }
 async function asAdmin(req) {
-  const s = await readSession(req);
+  const s = await readSession(req, "admin");
   // Trocar o ATLAS_CODE no Netlify derruba todas as sessões de administrador.
   if (s?.role !== "admin" || !process.env.ATLAS_CODE || !sec.same(s.code, sha(process.env.ATLAS_CODE))) fail(401, "Entre como administrador.");
   return { who: "admin" };
 }
 async function asUser(req) {
-  const s = await readSession(req);
+  const s = await readSession(req, "user");
   const u = s?.role === "user" && (await store.get(`users/${s.uid}`));
   if (!u || u.v !== s.v) fail(401, "Entre na sua conta.");
   const m = await store.get(`merchants/${u.mid}`);
@@ -89,7 +93,11 @@ const routes = [
     await sec.limit("login", mail + ip, 8, 900);
     const uid = sha(mail);
     const u = await store.get(`users/${uid}`);
-    if (!(await sec.checkPassword(body.password ?? "", u?.pass))) fail(401, "E-mail ou senha incorretos.");
+    if (!(await sec.checkPassword(body.password ?? "", u?.pass))) {
+      // O motivo fica só na auditoria do administrador; quem tenta entrar vê sempre a mesma mensagem.
+      await audit(mail, "acesso.recusado", u ? "senha não confere" : "e-mail sem conta", u?.mid);
+      fail(401, "E-mail ou senha incorretos.");
+    }
     const m = await store.get(`merchants/${u.mid}`);
     if (m?.status === "blocked") fail(403, "Conta bloqueada. Fale com o suporte.");
     await audit(mail, "acesso.entrou", "", u.mid);
@@ -106,13 +114,20 @@ const routes = [
     await audit("admin", "admin.entrou");
     return json({ ok: true }, 200, await openSession({ role: "admin", code: sha(code) }));
   }],
-  ["POST", /^auth\/logout$/, async ({ req }) => {
-    const key = sessionKey(req);
+  ["POST", /^auth\/logout$/, async ({ req, body }) => {
+    const role = body.role === "admin" ? "admin" : "user";
+    const key = sessionKey(req, role);
     if (key) await store.del(key);
-    return json({ ok: true }, 200, cookie("", 0));
+    return json({ ok: true }, 200, cookie(role, "", 0));
+  }],
+  ["POST", /^auth\/reset\/check$/, async ({ body, ip }) => {
+    await sec.limit("reset", ip, 20, 900);
+    const r = await store.get(`reset/${sha(body.token ?? "")}`);
+    if (!r || r.exp < Date.now()) fail(400, "Link inválido ou vencido. Peça outro.");
+    return json({ email: (await store.get(`users/${r.uid}`)).email });
   }],
   ["POST", /^auth\/reset$/, async ({ body, ip }) => {
-    await sec.limit("reset", ip, 10, 900);
+    await sec.limit("reset", ip, 20, 900);
     const key = `reset/${sha(body.token ?? "")}`;
     const r = await store.get(key);
     if (!r || r.exp < Date.now()) fail(400, "Link inválido ou vencido. Peça outro.");
@@ -120,7 +135,9 @@ const routes = [
     await store.del(key);
     const u = await store.update(`users/${r.uid}`, (d) => ({ ...d, pass, v: d.v + 1 }));
     await audit(u.email, "senha.redefinida", "", u.mid);
-    return json({ ok: true });
+    const m = await store.get(`merchants/${u.mid}`);
+    if (m?.status === "blocked") fail(403, "Senha trocada, mas a conta está bloqueada. Fale com o suporte.");
+    return json(await me(u, m), 200, await openSession({ role: "user", uid: r.uid, v: u.v }));
   }],
 
   // ---------- Painel do lojista ----------
@@ -131,7 +148,7 @@ const routes = [
     if (!(await sec.checkPassword(body.current ?? "", u.pass))) fail(400, "A senha atual está incorreta.");
     const pass = await sec.hashPassword(sec.password(body.password));
     const n = await store.update(`users/${uid}`, (d) => ({ ...d, pass, v: d.v + 1 }));
-    await store.del(sessionKey(req));
+    await store.del(sessionKey(req, "user"));
     await audit(who, "senha.trocada", "", m.id);
     return json({ ok: true }, 200, await openSession({ role: "user", uid, v: n.v }));
   }],
