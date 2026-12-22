@@ -3,7 +3,7 @@ const $ = (id) => document.getElementById(id);
 const brl = (c) => ((c || 0) / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const when = (d) => (d ? new Date(d).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "");
-const STATUS = { ACTIVE: "Aguardando", COMPLETED: "Paga", EXPIRED: "Expirada", pending: "Em análise", active: "Ativa", blocked: "Bloqueada" };
+const STATUS = { ACTIVE: "Aguardando", COMPLETED: "Paga", EXPIRED: "Expirada", pending: "Em análise", active: "Ativa", blocked: "Bloqueada", requested: "Em análise", offered: "Proposta recebida", accepted: "Aguardando liberação", paid: "Liberada", settled: "Quitada", refused: "Recusada", canceled: "Cancelada" };
 const tag = (s) => `<span class="tag ${esc(s)}">${esc(STATUS[s] || s)}</span>`;
 const CHECK = '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="20" fill="#0b7a4f"/><path d="M11 21l6 6 12-13" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
@@ -85,6 +85,7 @@ addEventListener("pointermove", (e) => {
 const ICON = {
   inicio: "M3 11l9-8 9 8v10h-6v-6H9v6H3z", pix: "M12 3l9 9-9 9-9-9zM8 12h8M13 9l3 3-3 3", cobrancas: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2M20 14v6h-6", integracao: "M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16",
   conta: "M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6", lojistas: "M4 9l2-5h12l2 5M4 9v11h16V9M4 9h16M9 20v-6h6v6", auditoria: "M9 3h11v18H4V8zM8 12h8M8 16h8", config: "M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4",
+  antecipar: "M13 2L4 14h7l-1 8 9-12h-7z", antecipacoes: "M13 2L4 14h7l-1 8 9-12h-7z",
   entra: "M12 4v15M5 12l7 7 7-7", sai: "M12 20V5M5 12l7-7 7 7",
 };
 const icon = (k) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k]}"/></svg>`;
@@ -105,3 +106,6 @@ function countUp(root) {
     })(t0);
   });
 }
+
+const day = (d) => (d ? d.split("-").reverse().join("/") : "");
+const pct = (bps) => (bps / 100).toLocaleString("pt-BR") + "%";

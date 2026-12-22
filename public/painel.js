@@ -1,5 +1,5 @@
-let me, history_ = [], sending, charges = [], events = [], view = "inicio", q = "", st = "", resetToken = "";
-const TITLES = { inicio: "Início", pix: "Pix e extrato", cobrancas: "Cobranças", integracao: "Integração", conta: "Conta" };
+let me, advs = [], accepting, history_ = [], sending, charges = [], events = [], view = "inicio", q = "", st = "", resetToken = "";
+const TITLES = { inicio: "Início", pix: "Pix e extrato", antecipar: "Antecipar recebíveis", cobrancas: "Cobranças", integracao: "Integração", conta: "Conta" };
 
 function gate(which) {
   $("app").hidden = true;
@@ -10,7 +10,8 @@ document.querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => gate(b.
 document.querySelectorAll("[data-close]").forEach((b) => (b.onclick = () => b.closest("dialog").close()));
 
 async function refresh() {
-  const [c, h] = await Promise.all([api("GET", "charges"), api("GET", "account/history")]);
+  const [c, h, a] = await Promise.all([api("GET", "charges"), api("GET", "account/history"), api("GET", "advances")]);
+  advs = a.items;
   charges = c.charges;
   history_ = h.items;
 }
@@ -65,6 +66,12 @@ const VIEWS = {
     const all = [...ins, ...history_].sort((x, y) => y.at - x.at);
     return `<div class="kpi two"><div class="card"><p>Saldo disponível</p><p class="num" data-n="${a.balance}" data-k="bal" data-money>${brl(a.balance)}</p><br><div class="acts"><button class="bright small" data-act="send">Enviar Pix</button><button class="ghost small" data-act="new">Receber</button></div></div><div class="card"><p>Limite de envio disponível hoje</p><p class="num" data-n="${a.limit - a.used}" data-k="lim" data-money>${brl(a.limit - a.used)}</p><br><button class="small" data-act="pin">${a.pin ? "Trocar PIN" : "Criar PIN"}</button></div></div>
     <div class="card"><h2>Extrato</h2>${all.map((t) => `<button class="line" data-${t.charge ? `see="${esc(t.charge)}"` : `tx="${esc(t.id)}"`}><span class="way">${icon(t.dir === "in" ? "entra" : "sai")}<span class="stack2"><strong>${esc(t.dir === "in" ? "Recebido de " + t.name : "Enviado para " + (t.name || t.key))}</strong><span class="hint">${when(t.at)}${t.note ? ", " + esc(t.note) : ""}</span></span></span><span class="amt ${t.status === "FAILED" ? "void" : t.dir === "in" ? "plus" : ""}">${t.dir === "in" ? "+" : "-"} ${brl(t.value)}${t.status === "COMPLETED" ? "" : `<br><span class="tag">${t.status === "FAILED" ? "Devolvido" : "Processando"}</span>`}</span></button>`).join("") || '<p class="empty">Nenhuma movimentação ainda. Gere uma cobrança para receber.</p>'}</div>`;
+  },
+  antecipar() {
+    const open = advs.filter((a) => ["requested", "offered", "accepted"].includes(a.status)), done = advs.filter((a) => ["paid", "settled"].includes(a.status));
+    return `<div class="kpi"><div class="card"><p>Já antecipado</p><p class="num" data-n="${done.reduce((s, a) => s + a.net, 0)}" data-k="adv" data-money>${brl(done.reduce((s, a) => s + a.net, 0))}</p><br><div class="acts"><button class="bright small" data-act="adv">Pedir antecipação</button></div></div><div class="card"><p>Pedidos em andamento</p><p class="num">${open.length}</p></div><div class="card"><p>Propostas para responder</p><p class="num">${advs.filter((a) => a.status === "offered").length}</p></div></div>
+    <div class="card"><h2>Seus pedidos</h2>${advs.map((a) => `<div class="adv"><div class="stack2"><strong>${esc(a.payer)}</strong><span class="hint">${esc(a.doc)}, vence em ${day(a.due)}</span></div><div class="stack2"><span class="hint">Valor a receber</span><strong>${brl(a.value)}</strong></div>${a.net ? `<div class="stack2"><span class="hint">Você recebe agora</span><strong class="plus">${brl(a.net)}</strong><span class="hint">Juros de ${brl(a.off)}: ${pct(a.bps)} ao mês por ${a.days} ${a.days === 1 ? "dia" : "dias"}</span></div>` : "<div></div>"}<div class="stack2 end">${tag(a.status)}${a.status === "offered" ? `<span class="hint">Válida até ${when(a.until)}</span>` : ""}${a.reason ? `<span class="hint">${esc(a.reason)}</span>` : ""}<span class="acts">${a.status === "offered" ? `<button class="small main" data-yes="${esc(a.id)}">Aceitar</button>` : ""}${["requested", "offered"].includes(a.status) ? `<button class="small" data-no="${esc(a.id)}">${a.status === "offered" ? "Não aceitar" : "Cancelar"}</button>` : ""}</span></div></div>`).join("") || '<p class="empty">Nenhum pedido ainda. Informe uma venda a prazo para receber uma proposta.</p>'}</div>
+    <p class="hint"><br>Cada pedido passa por análise. O valor entra no saldo depois que você aceita a proposta e o administrador libera.</p>`;
   },
   cobrancas() {
     const l = charges.filter((c) => (!st || c.status === st) && (!q || [c.description, c.customer, c.reference, c.id].join(" ").toLowerCase().includes(q.toLowerCase())));
@@ -143,6 +150,18 @@ $("menu").onclick = (e) => { if (e.target.dataset.v) run(async () => { show(e.ta
 $("view").onclick = (e) => {
   const d = (e.target.closest("[data-see],[data-tx]") || e.target).dataset;
   if (d.act === "new") $("new").click();
+  if (d.act === "adv") { $("fAdv").reset(); const t = new Date(); t.setDate(t.getDate() + 1); $("fAdv").elements.due.min = t.toLocaleDateString("en-CA"); $("dAdv").showModal(); }
+  if (d.yes) {
+    if (!me.account.pin) return pinBox();
+    accepting = advs.find((a) => a.id === d.yes);
+    $("fAcc").reset();
+    $("accInfo").innerHTML = `<p class="num big">${brl(accepting.net)}</p>${[["Recebível", brl(accepting.value)], ["Juros", brl(accepting.off)], ["Taxa", pct(accepting.bps) + " ao mês"], ["Prazo", accepting.days + " dias"], ["Pagador", accepting.payer]].map((r) => `<div class="row"><span>${r[0]}</span><strong class="wrap">${esc(r[1])}</strong></div>`).join("")}<br>`;
+    $("dAcc").showModal();
+  }
+  if (d.no) {
+    if (!d.sure) { d.sure = "1"; e.target.textContent = "Confirmar"; return; }
+    run(async () => { await api("POST", `advances/${d.no}/cancel`, {}); await refresh(); show("antecipar"); });
+  }
   if (d.act === "pin") pinBox();
   if (d.act === "send") sendBox();
   if (d.tx) receipt(history_.find((t) => t.id === d.tx));
@@ -199,6 +218,8 @@ onSubmit($("fSend"), async (d) => {
   show(view);
   receipt(t);
 });
+onSubmit($("fAdv"), async (d) => { await api("POST", "advances", { ...d, value: toCents(d.value) }); $("dAdv").close(); await refresh(); show("antecipar"); });
+onSubmit($("fAcc"), async (d) => { await api("POST", `advances/${accepting.id}/accept`, { pin: d.pin }); $("dAcc").close(); await refresh(); show("antecipar"); });
 function receipt(t) {
   const head = { COMPLETED: t.dir === "in" ? "Pix recebido" : "Pix enviado", PROCESSING: "Pix em processamento", FAILED: "Pix não concluído" }[t.status];
   $("see").innerHTML = `${t.status === "COMPLETED" ? `<div class="ico">${CHECK}</div>` : ""}<h2>${head}</h2><p class="num big">${brl(t.value)}</p>${t.reason ? `<p class="warn">${esc(t.reason)} O valor voltou para o seu saldo.</p>` : ""}
@@ -214,7 +235,7 @@ function receipt(t) {
 $("out").onclick = () => run(async () => { await api("POST", "auth/logout"); location.href = "/painel"; });
 
 // Busca de ações: Ctrl K ou Cmd K.
-const CMDS = [["Enviar Pix", () => sendBox(), "pix"], ["Receber com nova cobrança", () => $("new").click(), "cobrancas"], ["Ver extrato", () => show("pix"), "pix"], ["Ver cobranças", () => show("cobrancas"), "cobrancas"], ["Chaves e webhook", () => show("integracao"), "integracao"], ["Trocar PIN", () => pinBox(), "conta"], ["Dados e senha", () => show("conta"), "conta"], ["Abrir documentação", () => (location.href = "/docs"), "integracao"]];
+const CMDS = [["Enviar Pix", () => sendBox(), "pix"], ["Receber com nova cobrança", () => $("new").click(), "cobrancas"], ["Ver extrato", () => show("pix"), "pix"], ["Antecipar recebíveis", () => show("antecipar"), "antecipar"], ["Ver cobranças", () => show("cobrancas"), "cobrancas"], ["Chaves e webhook", () => show("integracao"), "integracao"], ["Trocar PIN", () => pinBox(), "conta"], ["Dados e senha", () => show("conta"), "conta"], ["Abrir documentação", () => (location.href = "/docs"), "integracao"]];
 let pick = 0;
 const found = () => CMDS.filter((c) => c[0].toLowerCase().includes($("cmdQ").value.toLowerCase()) && (me.merchant.status === "active" || !/Pix|PIN|Receber/.test(c[0])));
 const drawCmd = () => { const l = found(); pick = Math.max(0, Math.min(pick, l.length - 1)); $("cmdL").innerHTML = l.map((c, i) => `<button type="button" data-c="${CMDS.indexOf(c)}" class="${i === pick ? "on" : ""}">${c[0]}</button>`).join("") || '<p class="empty">Nada encontrado.</p>'; };

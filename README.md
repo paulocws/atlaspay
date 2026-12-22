@@ -29,6 +29,7 @@ Depois de mudar uma variável, faça um novo deploy. Nunca coloque chaves no có
 - `lib/security.mjs`: senhas (scrypt), limites, validações, webhooks assinados
 - `lib/charges.mjs`: criação, baixa e totais
 - `lib/account.mjs`: saldo, PIN, envio de Pix e devoluções
+- `lib/advances.mjs`: antecipação de recebíveis, analisada à mão em `/admin`
 - `lib/store.mjs`: Netlify Blobs
 - `npm test`: testes automáticos
 
@@ -36,6 +37,7 @@ Depois de mudar uma variável, faça um novo deploy. Nunca coloque chaves no có
 
 - Conta própria por lojista (BaaS) e taxa pelo Split Partner da Woovi. Hoje tudo cai em uma conta só, e a taxa é apenas calculada.
 - Conferir o nome do dono da chave antes do envio, limite noturno e contestação (MED)
+- Antecipação: contrato de cessão, conferência das notas e orientação de advogado e contador
 - Contrato com a instituição autorizada e revisão jurídica
 - Banco de dados transacional (PostgreSQL) no lugar do Netlify Blobs, com backup
 - Confirmação de e-mail e verificação em duas etapas

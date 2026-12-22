@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import * as store from "../../lib/store.mjs";
 import * as sec from "../../lib/security.mjs";
 import { audit, createCharge, deliver, find, sync, totals, view } from "../../lib/charges.mjs";
+import * as advances from "../../lib/advances.mjs";
 import * as account from "../../lib/account.mjs";
 import { balance, woovi } from "../../lib/woovi.mjs";
 
@@ -178,6 +179,20 @@ const routes = [
   }],
   ["GET", /^account\/history$/, async ({ req }) => { const { m } = await asUser(req); return json({ items: (await account.history(m.id)).map(tx) }); }],
   ["POST", /^account\/history\/([0-9a-f-]{36})\/sync$/, async ({ req, args }) => { const { m } = await asUser(req); return json(tx(await account.settle(m, args[0]))); }],
+  ["GET", /^advances$/, async ({ req }) => { const { m } = await asUser(req); return json({ items: (await advances.mine(m.id)).map(({ fund, ...a }) => a) }); }],
+  ["POST", /^advances$/, async ({ req, body }) => {
+    const { m, who } = await asUser(req);
+    active(m);
+    await sec.limit("adv", m.id, 20, 3600);
+    return json(await advances.request(m, who, body), 201);
+  }],
+  ["POST", /^advances\/([0-9a-f-]{36})\/(accept|cancel)$/, async ({ req, args, body }) => {
+    const { m, who } = await asUser(req);
+    active(m);
+    if (args[1] === "accept") await advances.accept(m, who, args[0], body.pin);
+    else await advances.cancel(m, who, args[0]);
+    return json({ ok: true });
+  }],
   ["GET", /^charges$/, async ({ req, origin }) => {
     const { m } = await asUser(req);
     return json({ charges: (await store.list(`charges/${m.id}/`, 200)).map((c) => view(c, origin)) });
@@ -275,6 +290,17 @@ const routes = [
       merchants: merchants.sort((a, b) => b.createdAt - a.createdAt)
         .map(({ id, name, cnpj, email, status, fee, createdAt }) => ({ id, name, cnpj, email, status, fee, stats: sum(id), createdAt })),
     });
+  }],
+  ["GET", /^admin\/advances$/, async ({ req }) => { await asAdmin(req); return json({ items: await advances.all(), fund: await advances.funder() }); }],
+  ["PUT", /^admin\/fund$/, async ({ req, body }) => { await asAdmin(req); await advances.setFunder(body.id); return json({ ok: true }); }],
+  ["POST", /^admin\/advances\/([0-9a-f-]{36})\/(offer|refuse|release|settle)$/, async ({ req, args, body }) => {
+    await asAdmin(req);
+    const [id, act] = args;
+    if (act === "offer") await advances.offer(id, body.bps);
+    if (act === "refuse") await advances.refuse(id, body.reason);
+    if (act === "release") await advances.release(id);
+    if (act === "settle") await advances.settle(id);
+    return json({ ok: true });
   }],
   ["PATCH", /^admin\/merchants\/([0-9a-f-]{36})$/, async ({ req, args, body }) => {
     await asAdmin(req);
