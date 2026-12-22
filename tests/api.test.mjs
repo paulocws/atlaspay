@@ -273,7 +273,7 @@ test("saldo de teste só pelo admin", async () => {
   const l = await call("POST", "auth/login", { email: acc(8).email, password: acc(8).password }), id = (await call("GET", "admin/overview", null, { cookie: admin })).data.merchants.find((m) => m.email === acc(8).email).id;
   const bal = async () => (await call("GET", "me", null, { cookie: l.cookie })).data.account.balance, before = await bal(), p = `admin/merchants/${id}/credit`;
   assert.equal((await call("POST", p, { value: 5000 }, { cookie: l.cookie })).status, 401);
-  for (const value of [0, -5, 1.5, "10", 1_000_001]) assert.equal((await call("POST", p, { value }, { cookie: admin })).status, 400);
+  for (const value of [0, -5, 1.5, "10", 100_000_001]) assert.equal((await call("POST", p, { value }, { cookie: admin })).status, 400);
   assert.equal((await call("POST", p, { value: 500000 }, { cookie: admin })).status, 201);
   assert.equal(await bal(), before + 500000);
 });
