@@ -28,12 +28,14 @@ Depois de mudar uma variável, faça um novo deploy. Nunca coloque chaves no có
 - `netlify/functions/api.mjs`: rotas e controle de acesso
 - `lib/security.mjs`: senhas (scrypt), limites, validações, webhooks assinados
 - `lib/charges.mjs`: criação, baixa e totais
+- `lib/account.mjs`: saldo, PIN, envio de Pix e devoluções
 - `lib/store.mjs`: Netlify Blobs
 - `npm test`: testes automáticos
 
 ## Antes de usar dinheiro real
 
 - Conta própria por lojista (BaaS) e taxa pelo Split Partner da Woovi. Hoje tudo cai em uma conta só, e a taxa é apenas calculada.
+- Conferir o nome do dono da chave antes do envio, limite noturno e contestação (MED)
 - Contrato com a instituição autorizada e revisão jurídica
 - Banco de dados transacional (PostgreSQL) no lugar do Netlify Blobs, com backup
 - Confirmação de e-mail e verificação em duas etapas

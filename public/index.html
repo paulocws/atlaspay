@@ -19,7 +19,7 @@
   <div class="nav"><a class="brand" href="/"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#4be3a2"/><path d="M9 30L20 9l11 21M15 24h10" fill="none" stroke="#04261a" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Atlas Pay</a><nav aria-label="Principal"><a href="#como">Como funciona</a><a href="/docs">Documentação</a><a class="btn ghost small" href="/painel">Entrar</a></nav></div>
   <div class="heroG">
     <div><h1>Pix no seu sistema, do QR Code à baixa</h1>
-      <p class="lead">Crie cobranças pelo painel ou pela API, envie a página de pagamento e receba o aviso assim que o Pix for confirmado.</p>
+      <p class="lead">Receba e envie Pix, acompanhe saldo e extrato e integre tudo ao seu sistema pela API.</p>
       <div class="acts"><a class="btn bright" href="/painel#criar">Criar conta de teste</a><a class="btn ghost" href="/docs">Ver a API</a></div></div>
     <div class="stage" aria-hidden="true">
       <div class="phone"><p class="hint">Loja Exemplo</p><p class="num">R$ 45,90</p><div class="qr" id="heroQr"></div><p class="hint">Exemplo, não pagável</p></div>
@@ -44,11 +44,12 @@ Idempotency-Key: pedido-1042
   "reference": "1042"
 }</code></pre></div></section>
 <section class="sec pad"><div class="in feat"><div><h2>Segurança desde a primeira linha</h2><svg class="shield" viewBox="0 0 200 230" aria-hidden="true"><path d="M100 6l88 32v70c0 58-38 94-88 116C50 202 12 166 12 108V38z" fill="#0b7a4f"/><path d="M100 6l88 32v70c0 58-38 94-88 116z" fill="#04261a" opacity=".28"/><path d="M62 112l28 28 50-56" fill="none" stroke="#4be3a2" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/></svg></div><ul>
+  <li><h3>Envio com PIN e limite diário</h3><p>Cada Pix enviado pede confirmação e respeita um teto por dia.</p></li>
   <li><h3>Contas analisadas</h3><p>Todo lojista passa por aprovação antes de cobrar.</p></li>
   <li><h3>Senhas e chaves protegidas</h3><p>Ficam guardadas só como código embaralhado, que não dá para reverter.</p></li>
   <li><h3>Dados separados</h3><p>Cada lojista enxerga apenas as próprias cobranças.</p></li>
   <li><h3>Tudo registrado</h3><p>Acessos, chaves e pagamentos ficam num histórico de auditoria.</p></li></ul></div></section>
-<section class="end pad sec"><div class="in"><h2>Faça sua primeira cobrança de teste</h2><a class="btn bright" href="/painel#criar">Criar conta</a></div></section>
+<section class="cta pad sec"><div class="in"><h2>Faça sua primeira cobrança de teste</h2><a class="btn bright" href="/painel#criar">Criar conta</a></div></section>
 </main>
 <footer class="foot pad"><div class="in"><a class="brand" href="/"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#4be3a2"/><path d="M9 30L20 9l11 21M15 24h10" fill="none" stroke="#04261a" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Atlas Pay</a><p>O Atlas Pay está em fase de testes. Não é um banco nem uma instituição autorizada pelo Banco Central. As cobranças usam o ambiente de testes da Woovi.</p></div></footer>
 </body>

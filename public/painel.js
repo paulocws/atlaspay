@@ -1,5 +1,5 @@
-let me, charges = [], events = [], view = "inicio", q = "", st = "", resetToken = "";
-const TITLES = { inicio: "Início", cobrancas: "Cobranças", integracao: "Integração", conta: "Conta" };
+let me, history_ = [], sending, charges = [], events = [], view = "inicio", q = "", st = "", resetToken = "";
+const TITLES = { inicio: "Início", pix: "Pix e extrato", cobrancas: "Cobranças", integracao: "Integração", conta: "Conta" };
 
 function gate(which) {
   $("app").hidden = true;
@@ -9,9 +9,14 @@ function gate(which) {
 document.querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => gate(b.dataset.go)));
 document.querySelectorAll("[data-close]").forEach((b) => (b.onclick = () => b.closest("dialog").close()));
 
+async function refresh() {
+  const [c, h] = await Promise.all([api("GET", "charges"), api("GET", "account/history")]);
+  charges = c.charges;
+  history_ = h.items;
+}
 async function open(data) {
   me = data;
-  charges = (await api("GET", "charges")).charges;
+  await refresh();
   $("gate").hidden = true;
   $("app").hidden = false;
   show(view);
@@ -42,9 +47,15 @@ const VIEWS = {
     const days = [...Array(7)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); return d; });
     const sums = days.map((d) => charges.filter((c) => c.paid_at && day(c.paid_at) === day(d)).reduce((a, c) => a + c.value, 0));
     const max = Math.max(...sums, 1);
-    return `<div class="kpi"><div class="card"><p>Recebido, já sem a taxa</p><p class="num">${brl(s.value - s.fee)}</p></div><div class="card"><p>Cobranças pagas</p><p class="num">${s.count}</p></div><div class="card"><p>Aguardando pagamento</p><p class="num">${brl(wait.reduce((a, c) => a + c.value, 0))}</p></div></div>
+    return `<div class="kpi"><div class="card"><p>Saldo disponível</p><p class="num">${brl(me.account.balance)}</p><br><div class="acts"><button class="bright small" data-act="send">Enviar Pix</button><button class="ghost small" data-act="new">Receber</button></div></div><div class="card"><p>Cobranças pagas</p><p class="num">${s.count}</p></div><div class="card"><p>Aguardando pagamento</p><p class="num">${brl(wait.reduce((a, c) => a + c.value, 0))}</p></div></div>
     <div class="card"><h2>Pagamentos nos últimos 7 dias</h2><div class="bars">${days.map((d, i) => { const h = sums[i] ? Math.max(4, (sums[i] / max) * 100) : 2; return `<div><span>${sums[i] ? brl(sums[i]).replace("R$", "").trim() : ""}</span><svg viewBox="0 0 10 100" preserveAspectRatio="none" aria-hidden="true"><rect class="${sums[i] ? "" : "zero"}" y="${100 - h}" width="10" height="${h}"/></svg><span>${d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}</span></div>`; }).join("")}</div></div>
     <div class="card"><h2>Cobranças recentes</h2>${rows(charges.slice(0, 5))}</div>`;
+  },
+  pix() {
+    const a = me.account, ins = charges.filter((c) => c.status === "COMPLETED").map((c) => ({ charge: c.id, dir: "in", value: c.net, name: c.customer || "Cobrança recebida", note: c.description, status: "COMPLETED", at: Date.parse(c.paid_at) }));
+    const all = [...ins, ...history_].sort((x, y) => y.at - x.at);
+    return `<div class="kpi two"><div class="card"><p>Saldo disponível</p><p class="num">${brl(a.balance)}</p><br><div class="acts"><button class="bright small" data-act="send">Enviar Pix</button><button class="ghost small" data-act="new">Receber</button></div></div><div class="card"><p>Limite de envio disponível hoje</p><p class="num">${brl(a.limit - a.used)}</p><br><button class="small" data-act="pin">${a.pin ? "Trocar PIN" : "Criar PIN"}</button></div></div>
+    <div class="card"><h2>Extrato</h2>${all.map((t) => `<button class="line" data-${t.charge ? `see="${esc(t.charge)}"` : `tx="${esc(t.id)}"`}><span class="stack2"><strong>${esc(t.dir === "in" ? "Recebido de " + t.name : "Enviado para " + (t.name || t.key))}</strong><span class="hint">${when(t.at)}${t.note ? ", " + esc(t.note) : ""}</span></span><span class="amt ${t.status === "FAILED" ? "void" : t.dir === "in" ? "plus" : ""}">${t.dir === "in" ? "+" : "-"} ${brl(t.value)}${t.status === "COMPLETED" ? "" : `<br><span class="tag">${t.status === "FAILED" ? "Devolvido" : "Processando"}</span>`}</span></button>`).join("") || '<p class="empty">Nenhuma movimentação ainda. Gere uma cobrança para receber.</p>'}</div>`;
   },
   cobrancas() {
     const l = charges.filter((c) => (!st || c.status === st) && (!q || [c.description, c.customer, c.reference, c.id].join(" ").toLowerCase().includes(q.toLowerCase())));
@@ -69,9 +80,10 @@ function show(v) {
   view = v;
   $("title").textContent = TITLES[v];
   $("pend").hidden = me.merchant.status === "active";
-  $("new").disabled = me.merchant.status !== "active";
+  document.querySelectorAll("#new,[data-act]").forEach((b) => (b.disabled = me.merchant.status !== "active"));
   document.querySelectorAll("#menu button").forEach((b) => (b.dataset.v === v ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
   $("view").innerHTML = VIEWS[v]();
+  document.querySelectorAll("[data-act]").forEach((b) => (b.disabled = me.merchant.status !== "active"));
   if (v === "cobrancas") {
     const redo = () => { q = $("q").value; st = $("st").value; const t = document.createElement("template"); t.innerHTML = VIEWS.cobrancas(); $("rows").replaceWith(t.content.querySelector("#rows")); };
     $("q").oninput = redo;
@@ -117,9 +129,13 @@ setInterval(() => {
   if (id && !document.hidden && charges.find((c) => c.id === id)?.status === "ACTIVE") check(id, true);
 }, 5000);
 
-$("menu").onclick = (e) => { if (e.target.dataset.v) run(async () => { show(e.target.dataset.v); me = await api("GET", "me"); charges = (await api("GET", "charges")).charges; if (view !== "integracao" && view !== "conta") show(view); }); };
+$("menu").onclick = (e) => { if (e.target.dataset.v) run(async () => { show(e.target.dataset.v); me = await api("GET", "me"); await refresh(); if (view !== "integracao" && view !== "conta") show(view); }); };
 $("view").onclick = (e) => {
-  const d = e.target.dataset;
+  const d = (e.target.closest("[data-see],[data-tx]") || e.target).dataset;
+  if (d.act === "new") $("new").click();
+  if (d.act === "pin") pinBox();
+  if (d.act === "send") sendBox();
+  if (d.tx) receipt(history_.find((t) => t.id === d.tx));
   if (d.see) see(charges.find((c) => c.id === d.see));
   if (d.resend) run(async () => { e.target.disabled = true; await api("POST", "hook/resend/" + d.resend); events = (await api("GET", "hook/events")).events; drawEvents(); });
   if (d.revoke) {
@@ -135,6 +151,56 @@ onSubmit($("fNew"), async (d) => {
   show(view);
   see(c);
 });
+function pinBox() {
+  $("fPin").reset();
+  $("fPin").elements.email.value = me.email;
+  $("dPin").showModal();
+}
+onSubmit($("fPin"), async (d) => { await api("POST", "account/pin", { pin: d.pin, password: d.password }); $("dPin").close(); me = await api("GET", "me"); show(view); });
+function sendBox() {
+  if (!me.account.pin) return pinBox();
+  $("fSend").reset();
+  sending = null;
+  $("sOne").hidden = false;
+  $("sTwo").hidden = true;
+  $("sGo").textContent = "Continuar";
+  $("fSend").querySelector(".err").textContent = "";
+  $("dSend").showModal();
+}
+onSubmit($("fSend"), async (d) => {
+  if (!sending) {
+    const value = toCents(d.value);
+    if (value > me.account.balance) throw Error("Saldo insuficiente.");
+    const p = await api("POST", "account/preview", { type: d.type, key: d.key });
+    // O mesmo identificador vale para novas tentativas, para não enviar duas vezes.
+    sending = { id: crypto.randomUUID(), type: d.type, key: p.key, value, note: d.note };
+    $("sInfo").innerHTML = `<p class="num big">${brl(value)}</p><div class="row"><span>Para</span><strong>${esc(p.name || "Conta de outra instituição")}</strong></div><div class="row"><span>Chave</span><strong>${esc(p.key)}</strong></div>${p.inside ? "" : '<p class="warn">Confira a chave: o nome do dono não é mostrado neste ambiente de testes.</p>'}<br>`;
+    $("sOne").hidden = true;
+    $("sTwo").hidden = false;
+    $("sGo").textContent = "Enviar Pix";
+    $("fSend").elements.pin.focus();
+    return;
+  }
+  const t = await api("POST", "account/send", { ...sending, pin: d.pin });
+  $("dSend").close();
+  $("fSend").reset();
+  me = await api("GET", "me");
+  await refresh();
+  show(view);
+  receipt(t);
+});
+function receipt(t) {
+  const head = { COMPLETED: t.dir === "in" ? "Pix recebido" : "Pix enviado", PROCESSING: "Pix em processamento", FAILED: "Pix não concluído" }[t.status];
+  $("see").innerHTML = `${t.status === "COMPLETED" ? `<div class="ico">${CHECK}</div>` : ""}<h2>${head}</h2><p class="num big">${brl(t.value)}</p>${t.reason ? `<p class="warn">${esc(t.reason)} O valor voltou para o seu saldo.</p>` : ""}
+  ${[[t.dir === "in" ? "De" : "Para", t.name || "Conta de outra instituição"], ["Chave", t.key], ["Data", when(t.at)], ["Mensagem", t.note], ["Identificador", t.id]].filter((r) => r[1]).map((r) => `<div class="row"><span>${r[0]}</span><strong class="wrap">${esc(r[1])}</strong></div>`).join("")}
+  <p class="hint"><br>Comprovante de teste, sem valor financeiro.</p><p class="err" role="alert"></p><div class="acts end">${t.status === "PROCESSING" ? '<button class="main" id="tSync">Atualizar</button>' : ""}<button id="cX">Fechar</button></div>`;
+  $("cX").onclick = () => $("dSee").close();
+  $("dSee").dataset.id = "";
+  if ($("tSync")) $("tSync").onclick = async () => {
+    try { const n = await api("POST", `account/history/${t.id}/sync`); me = await api("GET", "me"); await refresh(); show(view); receipt(n); } catch (e) { $("see").querySelector(".err").textContent = e.message; }
+  };
+  if (!$("dSee").open) $("dSee").showModal();
+}
 $("out").onclick = () => run(async () => { await api("POST", "auth/logout"); location.href = "/painel"; });
 
 (async () => {

@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import * as store from "../../lib/store.mjs";
 import * as sec from "../../lib/security.mjs";
 import { audit, createCharge, deliver, find, sync, totals, view } from "../../lib/charges.mjs";
+import * as account from "../../lib/account.mjs";
 import { balance, woovi } from "../../lib/woovi.mjs";
 
 const { fail, sha } = sec;
@@ -61,7 +62,9 @@ async function asKey(req) {
   return { who: "api:" + k.name, m };
 }
 
+const tx = ({ dest, refused, ...rest }) => rest;
 const me = async (u, m) => ({
+  account: await account.summary(m.id),
   email: u.email, name: u.name,
   merchant: { name: m.name, cnpj: m.cnpj, status: m.status, fee: m.fee, stats: await totals(m.id), hook: m.hook && { url: m.hook.url } },
   keys: m.keys.map(({ id, name, prefix, createdAt }) => ({ id, name, prefix, createdAt })),
@@ -152,6 +155,29 @@ const routes = [
     await audit(who, "senha.trocada", "", m.id);
     return json({ ok: true }, 200, await openSession({ role: "user", uid, v: n.v }));
   }],
+  ["POST", /^account\/pin$/, async ({ req, body }) => {
+    const { u, uid, who, m } = await asUser(req);
+    active(m);
+    await sec.limit("pass", uid, 6, 900);
+    if (!(await sec.checkPassword(body.password ?? "", u.pass))) fail(400, "A senha da conta está incorreta.");
+    await account.setPin(m, who, body.pin);
+    return json({ ok: true });
+  }],
+  ["POST", /^account\/preview$/, async ({ req, body }) => {
+    const { m } = await asUser(req);
+    active(m);
+    await sec.limit("preview", m.id, 20, 60);
+    const { key, name, inside } = await account.preview(m, body.type, body.key);
+    return json({ key, name, inside });
+  }],
+  ["POST", /^account\/send$/, async ({ req, body }) => {
+    const { m, who } = await asUser(req);
+    active(m);
+    await sec.limit("send", m.id, 20, 60);
+    return json(tx(await account.send(m, who, body)), 201);
+  }],
+  ["GET", /^account\/history$/, async ({ req }) => { const { m } = await asUser(req); return json({ items: (await account.history(m.id)).map(tx) }); }],
+  ["POST", /^account\/history\/([0-9a-f-]{36})\/sync$/, async ({ req, args }) => { const { m } = await asUser(req); return json(tx(await account.settle(m, args[0]))); }],
   ["GET", /^charges$/, async ({ req, origin }) => {
     const { m } = await asUser(req);
     return json({ charges: (await store.list(`charges/${m.id}/`, 200)).map((c) => view(c, origin)) });
