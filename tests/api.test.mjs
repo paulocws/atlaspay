@@ -269,6 +269,14 @@ test("leite sincronizado com o Atlas Milk, só leitura", async () => {
   assert.equal((await call("POST", `admin/advances/${r.data.id}/offer`, { unit: 24150 }, { cookie: admin })).status, 200);
   assert.ok(k.calls.length && k.calls.every((m) => m === "GET"));
 });
+test("saldo de teste só pelo admin", async () => {
+  const l = await call("POST", "auth/login", { email: acc(8).email, password: acc(8).password }), id = (await call("GET", "admin/overview", null, { cookie: admin })).data.merchants.find((m) => m.email === acc(8).email).id;
+  const bal = async () => (await call("GET", "me", null, { cookie: l.cookie })).data.account.balance, before = await bal(), p = `admin/merchants/${id}/credit`;
+  assert.equal((await call("POST", p, { value: 5000 }, { cookie: l.cookie })).status, 401);
+  for (const value of [0, -5, 1.5, "10", 1_000_001]) assert.equal((await call("POST", p, { value }, { cookie: admin })).status, 400);
+  assert.equal((await call("POST", p, { value: 500000 }, { cookie: admin })).status, 201);
+  assert.equal(await bal(), before + 500000);
+});
 test("lista de espera aceita só serviços conhecidos e não repete", async () => {
   const x = (await call("POST", "auth/login", { email: acc(7).email, password: acc(7).password })).cookie;
   assert.equal((await call("POST", "waitlist", { service: "qualquer" }, { cookie: x })).status, 400);

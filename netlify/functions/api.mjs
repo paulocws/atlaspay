@@ -363,6 +363,7 @@ const routes = [
     await audit("admin", "lojista.alterado", `${m.name}: ${JSON.stringify(ch)}`, m.id);
     return json({ ok: true });
   }],
+  ["POST", /^admin\/merchants\/([0-9a-f-]{36})\/credit$/, async ({ req, args, body }) => { await asAdmin(req); await account.testCredit(args[0], body.value); return json({ ok: true }, 201); }],
   ["POST", /^admin\/merchants\/([0-9a-f-]{36})\/reset$/, async ({ req, args, origin }) => {
     await asAdmin(req);
     const m = (await store.get(`merchants/${args[0]}`)) || fail(404, "Lojista não encontrado.");
