@@ -14,7 +14,7 @@ async function run(fn) {
 const VIEWS = {
   lojistas() {
     const m = data.merchants, sum = (k) => m.reduce((a, x) => a + x.stats[k], 0);
-    return `<div class="kpi"><div class="card"><p>Volume pago</p><p class="num">${brl(sum("value"))}</p></div><div class="card"><p>Suas taxas calculadas</p><p class="num">${brl(sum("fee"))}</p></div><div class="card"><p>Saldo no sandbox da Woovi</p><p class="num">${data.balance == null ? "Indisponível" : brl(data.balance)}</p></div></div>
+    return `<div class="kpi"><div class="card"><p>Volume pago</p><p class="num" data-n="${sum("value")}" data-k="v" data-money>${brl(sum("value"))}</p></div><div class="card"><p>Suas taxas calculadas</p><p class="num">${brl(sum("fee"))}</p></div><div class="card"><p>Saldo no sandbox da Woovi</p><p class="num">${data.balance == null ? "Indisponível" : brl(data.balance)}</p></div></div>
     <div class="card"><h2>${m.length} ${m.length === 1 ? "lojista" : "lojistas"}, ${m.filter((x) => x.status === "pending").length} em análise</h2>${m.length ? `<div class="scroll"><table class="st"><thead><tr><th>Empresa</th><th>Situação</th><th>Taxa</th><th class="r">Volume pago</th><th></th></tr></thead><tbody>${m.map((x) => `<tr><td><strong>${esc(x.name)}</strong><br><span class="hint">${esc(x.cnpj)}, ${esc(x.email)}</span></td><td>${tag(x.status)}</td><td>${(x.fee.bps / 100).toLocaleString("pt-BR")}%${x.fee.fixed ? " + " + brl(x.fee.fixed) : ""}</td><td class="r">${brl(x.stats.value)}</td><td class="r"><span class="acts">${x.status === "pending" ? `<button class="small main" data-ok="${esc(x.id)}">Aprovar</button>` : ""}<button class="small" data-edit="${esc(x.id)}">Editar</button></span></td></tr>`).join("")}</tbody></table></div>` : '<p class="empty">Nenhum lojista cadastrado. Crie uma conta em <a href="/painel#criar">/painel</a> e aprove aqui.</p>'}</div>`;
   },
   auditoria: () => `<div class="card"><h2>Últimos 60 registros</h2>${data.audit.map((a) => `<div class="row"><span class="stack2"><strong>${esc(a.action)}</strong><span class="hint">${esc(a.detail)}</span></span><span class="hint">${esc(a.who)}, ${when(a.at)}</span></div>`).join("") || '<p class="empty">Sem registros.</p>'}</div>`,
@@ -26,6 +26,7 @@ function show(v) {
   $("title").textContent = TITLES[v];
   document.querySelectorAll("#menu button").forEach((b) => (b.dataset.v === v ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
   $("view").innerHTML = VIEWS[v]();
+  countUp($("view"));
   if ($("hook")) $("hook").onclick = (e) => run(async () => {
     e.target.disabled = true;
     try { const r = await api("POST", "admin/webhook"); $("hookOk").textContent = r.created ? "Aviso ativado na Woovi." : "O aviso já estava ativo."; } finally { e.target.disabled = false; }

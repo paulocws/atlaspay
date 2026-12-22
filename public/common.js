@@ -71,3 +71,37 @@ document.addEventListener("DOMContentLoaded", () => {
   eyes(document);
   new MutationObserver(() => eyes(document)).observe(document.body, { childList: true, subtree: true });
 });
+
+// Brilho que segue o ponteiro nos cartões.
+addEventListener("pointermove", (e) => {
+  const c = e.target.closest?.(".card");
+  if (!c) return;
+  c.classList.add("lit");
+  const r = c.getBoundingClientRect();
+  c.style.setProperty("--x", e.clientX - r.left + "px");
+  c.style.setProperty("--y", e.clientY - r.top + "px");
+}, { passive: true });
+
+const ICON = {
+  inicio: "M3 11l9-8 9 8v10h-6v-6H9v6H3z", pix: "M12 3l9 9-9 9-9-9zM8 12h8M13 9l3 3-3 3", cobrancas: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2M20 14v6h-6", integracao: "M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16",
+  conta: "M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6", lojistas: "M4 9l2-5h12l2 5M4 9v11h16V9M4 9h16M9 20v-6h6v6", auditoria: "M9 3h11v18H4V8zM8 12h8M8 16h8", config: "M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4",
+  entra: "M12 4v15M5 12l7 7 7-7", sai: "M12 20V5M5 12l7-7 7 7",
+};
+const icon = (k) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k]}"/></svg>`;
+for (const b of document.querySelectorAll("#menu [data-v]")) b.insertAdjacentHTML("afterbegin", icon(b.dataset.v));
+
+// Números que contam até o valor. O texto final já está na tela para quem reduz movimento.
+const shown = {};
+function countUp(root) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  root.querySelectorAll("[data-n]").forEach((el, i) => {
+    const to = +el.dataset.n, key = el.dataset.k || i, from = shown[key] ?? 0, money = el.dataset.money !== undefined, t0 = performance.now();
+    shown[key] = to;
+    if (from === to) return;
+    (function tick(now) {
+      const p = Math.min(1, Math.max(0, (now - t0) / 900)), v = Math.round(from + (to - from) * (1 - (1 - p) ** 4));
+      el.textContent = money ? brl(v) : v;
+      if (p < 1 && el.isConnected) requestAnimationFrame(tick);
+    })(t0);
+  });
+}

@@ -5,16 +5,16 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Documentação da API | Atlas Pay</title>
 <meta name="description" content="Como criar cobranças Pix e receber avisos pela API do Atlas Pay.">
-<meta name="theme-color" content="#04261a">
+<meta name="theme-color" content="#010604">
 <link rel="icon" href="/favicon.svg">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono&family=Sora:wght@600&display=swap">
-<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Unbounded:wght@500&display=swap">
+<link rel="stylesheet" href="/atlas.css">
 <script src="/common.js" defer></script>
 <script src="/docs.js" defer></script>
 </head>
 <body>
 <div class="test">Ambiente de testes. Nenhum dinheiro real é movimentado.</div>
-<header class="dark pad"><div class="in nav"><a class="brand" href="/"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#4be3a2"/><path d="M9 30L20 9l11 21M15 24h10" fill="none" stroke="#04261a" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Atlas Pay</a><nav aria-label="Principal"><a href="/">Início</a><a class="btn bright small" href="/painel">Abrir painel</a></nav></div></header>
+<header class="pad"><div class="in nav"><a class="brand" href="/"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#4be3a2"/><path d="M9 30L20 9l11 21M15 24h10" fill="none" stroke="#04261a" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Atlas Pay</a><nav aria-label="Principal"><a href="/">Início</a><a class="btn bright small" href="/painel">Abrir painel</a></nav></div></header>
 <main class="pad sec"><div class="in docs"><h1>API do Atlas Pay</h1><p>Valores sempre em centavos: R$ 45,90 é <code>4590</code>. Chame a API só pelo seu servidor e nunca coloque a chave num site ou aplicativo.</p>
 <section><h2>Autenticação</h2><p>Crie uma chave em Painel, Integração. Ela aparece uma única vez.</p><pre><code>Authorization: Bearer atl_test_sua_chave</code></pre></section>
 <section><h2>Criar uma cobrança</h2><p>Só <code>value</code> é obrigatório. Envie uma <code>Idempotency-Key</code> única por pedido para poder repetir sem duplicar.</p><pre><code>curl -X POST <span class="host"></span>/api/v1/charges \

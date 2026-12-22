@@ -40,6 +40,15 @@ const rows = (l) => l.length
   ? `<div class="scroll"><table class="st"><thead><tr><th>Cobrança</th><th>Situação</th><th>Criada em</th><th class="r">Valor</th><th></th></tr></thead><tbody>${l.map((c) => `<tr><td>${esc(c.description || c.customer || "Sem descrição")}<br><span class="hint">${esc([c.customer, c.reference].filter(Boolean).join(", "))}</span></td><td>${tag(c.status)}</td><td class="hint">${when(c.created_at)}</td><td class="r"><strong>${brl(c.value)}</strong></td><td class="r"><button class="small" data-see="${esc(c.id)}">Abrir</button></td></tr>`).join("")}</tbody></table></div>`
   : `<p class="empty">Nenhuma cobrança por aqui ainda.</p>`;
 
+// Curva suave dos últimos dias, com os pontos por cima.
+function chart(days, sums, max) {
+  const X = (i) => ((i + .5) / 7) * 700, Y = (v) => 190 - (v / max) * 140, pts = sums.map((v, i) => [X(i), Y(v)]);
+  let d = `M0 ${pts[0][1]}L${pts[0]}`;
+  for (let i = 1; i < 7; i++) { const m = (pts[i - 1][0] + pts[i][0]) / 2; d += `C${m} ${pts[i - 1][1]} ${m} ${pts[i][1]} ${pts[i]}`; }
+  d += `L700 ${pts[6][1]}`;
+  setTimeout(() => document.querySelectorAll(".dots [data-y]").forEach((e) => (e.style.top = e.dataset.y + "%")));
+  return `<div class="chart"><svg viewBox="0 0 700 200" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="cg" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#5effb1" stop-opacity=".42"/><stop offset="1" stop-color="#5effb1" stop-opacity="0"/></linearGradient></defs>${[50, 97, 143, 190].map((y) => `<path class="gd" d="M0 ${y}H700"/>`).join("")}<path d="${d}V200H0z" fill="url(#cg)"/><path class="ln" pathLength="1" d="${d}"/></svg><div class="dots">${sums.map((v) => `<span>${v ? `<b data-y="${Y(v) / 2}"></b><em data-y="${Y(v) / 2}">${brl(v)}</em>` : ""}</span>`).join("")}</div><div class="days">${days.map((x) => `<span>${x.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}</span>`).join("")}</div></div>`;
+}
 const VIEWS = {
   inicio() {
     const s = me.merchant.stats, wait = charges.filter((c) => c.status === "ACTIVE");
@@ -47,15 +56,15 @@ const VIEWS = {
     const days = [...Array(7)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); return d; });
     const sums = days.map((d) => charges.filter((c) => c.paid_at && day(c.paid_at) === day(d)).reduce((a, c) => a + c.value, 0));
     const max = Math.max(...sums, 1);
-    return `<div class="kpi"><div class="card"><p>Saldo disponível</p><p class="num">${brl(me.account.balance)}</p><br><div class="acts"><button class="bright small" data-act="send">Enviar Pix</button><button class="ghost small" data-act="new">Receber</button></div></div><div class="card"><p>Cobranças pagas</p><p class="num">${s.count}</p></div><div class="card"><p>Aguardando pagamento</p><p class="num">${brl(wait.reduce((a, c) => a + c.value, 0))}</p></div></div>
-    <div class="card"><h2>Pagamentos nos últimos 7 dias</h2><div class="bars">${days.map((d, i) => { const h = sums[i] ? Math.max(4, (sums[i] / max) * 100) : 2; return `<div><span>${sums[i] ? brl(sums[i]).replace("R$", "").trim() : ""}</span><svg viewBox="0 0 10 100" preserveAspectRatio="none" aria-hidden="true"><rect class="${sums[i] ? "" : "zero"}" y="${100 - h}" width="10" height="${h}"/></svg><span>${d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}</span></div>`; }).join("")}</div></div>
+    return `<div class="kpi"><div class="card"><p>Saldo disponível</p><p class="num" data-n="${me.account.balance}" data-k="bal" data-money>${brl(me.account.balance)}</p><br><div class="acts"><button class="bright small" data-act="send">Enviar Pix</button><button class="ghost small" data-act="new">Receber</button></div></div><div class="card"><p>Cobranças pagas</p><p class="num" data-n="${s.count}" data-k="cnt">${s.count}</p></div><div class="card"><p>Aguardando pagamento</p><p class="num">${brl(wait.reduce((a, c) => a + c.value, 0))}</p></div></div>
+    <div class="card"><h2>Pagamentos nos últimos 7 dias</h2>${chart(days, sums, max)}</div>
     <div class="card"><h2>Cobranças recentes</h2>${rows(charges.slice(0, 5))}</div>`;
   },
   pix() {
     const a = me.account, ins = charges.filter((c) => c.status === "COMPLETED").map((c) => ({ charge: c.id, dir: "in", value: c.net, name: c.customer || "Cobrança recebida", note: c.description, status: "COMPLETED", at: Date.parse(c.paid_at) }));
     const all = [...ins, ...history_].sort((x, y) => y.at - x.at);
-    return `<div class="kpi two"><div class="card"><p>Saldo disponível</p><p class="num">${brl(a.balance)}</p><br><div class="acts"><button class="bright small" data-act="send">Enviar Pix</button><button class="ghost small" data-act="new">Receber</button></div></div><div class="card"><p>Limite de envio disponível hoje</p><p class="num">${brl(a.limit - a.used)}</p><br><button class="small" data-act="pin">${a.pin ? "Trocar PIN" : "Criar PIN"}</button></div></div>
-    <div class="card"><h2>Extrato</h2>${all.map((t) => `<button class="line" data-${t.charge ? `see="${esc(t.charge)}"` : `tx="${esc(t.id)}"`}><span class="stack2"><strong>${esc(t.dir === "in" ? "Recebido de " + t.name : "Enviado para " + (t.name || t.key))}</strong><span class="hint">${when(t.at)}${t.note ? ", " + esc(t.note) : ""}</span></span><span class="amt ${t.status === "FAILED" ? "void" : t.dir === "in" ? "plus" : ""}">${t.dir === "in" ? "+" : "-"} ${brl(t.value)}${t.status === "COMPLETED" ? "" : `<br><span class="tag">${t.status === "FAILED" ? "Devolvido" : "Processando"}</span>`}</span></button>`).join("") || '<p class="empty">Nenhuma movimentação ainda. Gere uma cobrança para receber.</p>'}</div>`;
+    return `<div class="kpi two"><div class="card"><p>Saldo disponível</p><p class="num" data-n="${a.balance}" data-k="bal" data-money>${brl(a.balance)}</p><br><div class="acts"><button class="bright small" data-act="send">Enviar Pix</button><button class="ghost small" data-act="new">Receber</button></div></div><div class="card"><p>Limite de envio disponível hoje</p><p class="num" data-n="${a.limit - a.used}" data-k="lim" data-money>${brl(a.limit - a.used)}</p><br><button class="small" data-act="pin">${a.pin ? "Trocar PIN" : "Criar PIN"}</button></div></div>
+    <div class="card"><h2>Extrato</h2>${all.map((t) => `<button class="line" data-${t.charge ? `see="${esc(t.charge)}"` : `tx="${esc(t.id)}"`}><span class="way">${icon(t.dir === "in" ? "entra" : "sai")}<span class="stack2"><strong>${esc(t.dir === "in" ? "Recebido de " + t.name : "Enviado para " + (t.name || t.key))}</strong><span class="hint">${when(t.at)}${t.note ? ", " + esc(t.note) : ""}</span></span></span><span class="amt ${t.status === "FAILED" ? "void" : t.dir === "in" ? "plus" : ""}">${t.dir === "in" ? "+" : "-"} ${brl(t.value)}${t.status === "COMPLETED" ? "" : `<br><span class="tag">${t.status === "FAILED" ? "Devolvido" : "Processando"}</span>`}</span></button>`).join("") || '<p class="empty">Nenhuma movimentação ainda. Gere uma cobrança para receber.</p>'}</div>`;
   },
   cobrancas() {
     const l = charges.filter((c) => (!st || c.status === st) && (!q || [c.description, c.customer, c.reference, c.id].join(" ").toLowerCase().includes(q.toLowerCase())));
@@ -83,6 +92,7 @@ function show(v) {
   document.querySelectorAll("#new,[data-act]").forEach((b) => (b.disabled = me.merchant.status !== "active"));
   document.querySelectorAll("#menu button").forEach((b) => (b.dataset.v === v ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
   $("view").innerHTML = VIEWS[v]();
+  countUp($("view"));
   document.querySelectorAll("[data-act]").forEach((b) => (b.disabled = me.merchant.status !== "active"));
   if (v === "cobrancas") {
     const redo = () => { q = $("q").value; st = $("st").value; const t = document.createElement("template"); t.innerHTML = VIEWS.cobrancas(); $("rows").replaceWith(t.content.querySelector("#rows")); };
@@ -202,6 +212,22 @@ function receipt(t) {
   if (!$("dSee").open) $("dSee").showModal();
 }
 $("out").onclick = () => run(async () => { await api("POST", "auth/logout"); location.href = "/painel"; });
+
+// Busca de ações: Ctrl K ou Cmd K.
+const CMDS = [["Enviar Pix", () => sendBox(), "pix"], ["Receber com nova cobrança", () => $("new").click(), "cobrancas"], ["Ver extrato", () => show("pix"), "pix"], ["Ver cobranças", () => show("cobrancas"), "cobrancas"], ["Chaves e webhook", () => show("integracao"), "integracao"], ["Trocar PIN", () => pinBox(), "conta"], ["Dados e senha", () => show("conta"), "conta"], ["Abrir documentação", () => (location.href = "/docs"), "integracao"]];
+let pick = 0;
+const found = () => CMDS.filter((c) => c[0].toLowerCase().includes($("cmdQ").value.toLowerCase()) && (me.merchant.status === "active" || !/Pix|PIN|Receber/.test(c[0])));
+const drawCmd = () => { const l = found(); pick = Math.max(0, Math.min(pick, l.length - 1)); $("cmdL").innerHTML = l.map((c, i) => `<button type="button" data-c="${CMDS.indexOf(c)}" class="${i === pick ? "on" : ""}">${c[0]}</button>`).join("") || '<p class="empty">Nada encontrado.</p>'; };
+const openCmd = () => { if ($("app").hidden || document.querySelector("dialog[open]")) return; $("cmdQ").value = ""; pick = 0; drawCmd(); $("dCmd").showModal(); };
+const go = (c) => { $("dCmd").close(); c?.[1](); };
+$("cmd").onclick = openCmd;
+$("cmdQ").oninput = () => { pick = 0; drawCmd(); };
+$("cmdL").onclick = (e) => { if (e.target.dataset.c) go(CMDS[e.target.dataset.c]); };
+$("cmdQ").onkeydown = (e) => {
+  if (e.key === "Enter") { e.preventDefault(); go(found()[pick]); }
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); pick += e.key === "ArrowDown" ? 1 : -1; drawCmd(); }
+};
+addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openCmd(); } });
 
 (async () => {
   const h = location.hash;
