@@ -168,7 +168,6 @@ $('form').onsubmit=async e=>{e.preventDefault();$('formErr').textContent='';
   const body={value:v,name:$('name').value.trim(),comment:$('comment').value.trim()};$('create').disabled=true;
   try{let c;if(live)c=from((await api('POST','charges',body)).charge);
     else{c=mk(v,body.name,body.comment,'ACTIVE',Date.now());addLog('POST','/api/charges','demonstração',body,{charge:{correlationID:c.id,value:v,status:'ACTIVE'}})}
-    if(live&&!c.name)c.name=body.name;
     put(c);S.sel=c.id;$('payMsg').textContent='Cobrança criada.';poll()}catch(x){$('formErr').textContent=x.message}
   $('create').disabled=false;draw()};
 $('sim').onclick=()=>{const c=cur();if(live||c?.status!=='ACTIVE')return;c.status='COMPLETED';S.bal+=c.value;addLog('AVISO','OPENPIX:CHARGE_COMPLETED','demonstração',undefined,{event:'OPENPIX:CHARGE_COMPLETED',charge:{correlationID:c.id,value:c.value,status:'COMPLETED'}});$('payMsg').textContent='Pagamento simulado nesta tela.';draw()};

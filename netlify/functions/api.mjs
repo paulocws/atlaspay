@@ -62,7 +62,14 @@ export default async (req) => {
       const { accounts = [] } = await woovi("GET", "/account/");
       const acc = accounts.find((a) => a.isDefault) || accounts[0];
       if (!acc) throw new ApiError("Nenhuma conta encontrada.", 404);
-      return json({ balance: acc.balance?.available ?? acc.balance?.total ?? null });
+      let bal = acc.balance;
+      // Nem sempre a lista traz o saldo: nesse caso, consulta a conta pelo ID.
+      if (typeof (bal?.available ?? bal?.total) !== "number" && acc.accountId)
+        bal = (await woovi("GET", "/account/" + encodeURIComponent(acc.accountId))).account?.balance;
+      const value = bal?.available ?? bal?.total;
+      if (typeof value !== "number")
+        throw new ApiError(`Saldo não veio na resposta. Campos da conta: ${Object.keys(acc).join(", ")}.`, 502);
+      return json({ balance: value });
     }
 
     if (req.method === "GET" && path === "charges") {
