@@ -235,6 +235,40 @@ test("leite: vínculo, litros, reserva única e devolução", async () => {
   assert.equal((await adm("settle", { month })).status, 400);
   assert.equal((await st()).free, 600);
 });
+test("leite sincronizado com o Atlas Milk, só leitura", async () => {
+  const { period } = await import("../lib/milk.mjs"), store = await import("../lib/store.mjs"), k = env.milk, { month } = period();
+  const x = (await call("POST", "auth/login", { email: acc(8).email, password: acc(8).password })).cookie, me = (await call("GET", "me", null, { cookie: x })).data.merchant;
+  const id = (await call("GET", "admin/overview", null, { cookie: admin })).data.merchants.find((m) => m.email === acc(8).email).id, adm = (m, p, b) => call(m, "admin/milk/" + p, b, { cookie: admin });
+  k.fazendas = { f1: { id: "f1", nome: "Maria", qrCode: "0321", cpf: me.cnpj, priceHistory: { [month]: 2.415 } }, f2: { id: "f2", nome: "Dup", qrCode: "9" }, f3: { id: "f3", nome: "Dup", qrCode: "09" }, f4: { id: "f4", nome: "Parado", qrCode: "77", ativo: false } };
+  const col = (f, d, l, z = {}) => ({ fazendaId: f, data: d, litros: l, ...z });
+  // 02:00 UTC do dia 2 ainda é dia 1 em São Paulo.
+  k.coletas = { a: col("f1", month + "-02T02:00:00.000Z", 100.6), b: col("f1", month + "-01T12:00:00.000Z", 200), c: col("f1", month + "-01T13:00:00.000Z", 50, { ocorrencia: "x" }), d: col("f2", month + "-01T12:00:00.000Z", 999), e: col("f1", month + "-01T01:00:00.000Z", 77) };
+  for (const bad of ["http://leite-teste.firebaseio.com", "https://evil.com/.firebaseio.com", "https://127.0.0.1"]) assert.equal((await adm("PUT", "source", { url: bad })).status, 400);
+  assert.equal((await call("PUT", "admin/milk/source", { url: "" }, { cookie: x })).status, 401);
+  assert.equal((await adm("PUT", "source", { url: "https://leite-teste.firebaseio.com" })).status, 200);
+  const f = (await adm("GET", `find/${id}`)).data.items;
+  assert.deepEqual([f.length, f[0].code, f[0].sameDoc], [1, "321", true]);
+  assert.equal((await adm("GET", `find/${id}?code=500`)).status, 404);
+  assert.equal((await adm("POST", "link/" + id, { ok: true, code: "9" })).status, 409);
+  assert.equal((await adm("POST", "link/" + id, { ok: true, code: "77" })).status, 400);
+  assert.equal((await adm("POST", "link/" + id, { ok: true, code: "321" })).status, 200);
+  assert.equal((await adm("GET", `price/${id}/${month}`)).data.unit, 24150);
+  const st = async () => (await call("GET", "milk", null, { cookie: x })).data, ask = (l) => call("POST", "milk/advance", { liters: l }, { cookie: x });
+  const s = await st();
+  assert.deepEqual([s.total, s.days["01"], s.sync], [300, 300.6, true]);
+  const old = () => store.update("milksync/" + month, (d) => ({ ...d, at: 0 }));
+  k.down = true; await old();
+  assert.deepEqual([(await st()).stale, (await ask(10)).status], [true, 503]);
+  k.down = false;
+  const r = await ask(300);
+  assert.equal(r.status, 201);
+  k.coletas.b.litros = 100; await old();
+  assert.equal((await call("POST", `admin/advances/${r.data.id}/offer`, { unit: 24150 }, { cookie: admin })).status, 409);
+  assert.equal((await st()).over, 100);
+  k.coletas.b.litros = 200; await old();
+  assert.equal((await call("POST", `admin/advances/${r.data.id}/offer`, { unit: 24150 }, { cookie: admin })).status, 200);
+  assert.ok(k.calls.length && k.calls.every((m) => m === "GET"));
+});
 test("lista de espera aceita só serviços conhecidos e não repete", async () => {
   const x = (await call("POST", "auth/login", { email: acc(7).email, password: acc(7).password })).cookie;
   assert.equal((await call("POST", "waitlist", { service: "qualquer" }, { cookie: x })).status, 400);

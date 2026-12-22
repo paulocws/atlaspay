@@ -24,15 +24,35 @@ const VIEWS = {
   },
   leite() {
     const wait = milk.items.filter((m) => m.link.status === "pending"), on = milk.items.filter((m) => m.link.status === "active"), paid = advs.filter((a) => a.kind === "milk" && a.status === "paid"), months = [...new Set(paid.map((a) => a.month))].sort();
-    return `${wait.length ? `<div class="card"><h2>Pedidos de vínculo</h2>${wait.map((m) => `<div class="row"><span class="stack2"><strong>${esc(m.asked)}</strong><span class="hint">${esc(m.name)}, ${esc(m.cnpj)}${m.farm ? ", " + esc(m.farm) : ""}</span></span><span class="acts"><input class="code" data-code="${esc(m.id)}" placeholder="Código no laticínio" aria-label="Código do fornecedor"><button class="small main" data-link="${esc(m.id)}">Aprovar</button><button class="small danger" data-unlink="${esc(m.id)}">Recusar</button></span></div>`).join("")}</div>` : ""}
+    return `${wait.length ? `<div class="card"><h2>Pedidos de vínculo</h2>${wait.map((m) => `<div class="row"><span class="stack2"><strong>${esc(m.asked)}</strong><span class="hint">${esc(m.name)}, ${esc(m.cnpj)}${m.farm ? ", " + esc(m.farm) : ""}</span><span class="found" data-found="${esc(m.id)}"></span></span><span class="acts"><input class="code" data-code="${esc(m.id)}" placeholder="Código no laticínio" aria-label="Código do fornecedor"><button class="small main" data-link="${esc(m.id)}">${milk.source ? "Conferir" : "Aprovar"}</button><button class="small danger" data-unlink="${esc(m.id)}">Recusar</button></span></div>`).join("")}</div>` : ""}
     ${months.map((mo) => { const l = paid.filter((a) => a.month === mo), sum = l.reduce((s, a) => s + a.value, 0); return `<div class="card"><h2>Descontar em ${day(l[0].due)}: ${brl(sum)}</h2><p class="hint">Leite de ${monthName(mo)} que já foi antecipado. O laticínio desconta estes valores do pagamento e repassa para você.</p>${l.map((a) => `<div class="row"><span>${esc(a.code)}, ${esc(a.merchant)}, ${liters(a.liters)}</span><strong>${brl(a.value)}</strong></div>`).join("")}<br><button data-settle="${mo}">Quitar o mês inteiro</button></div>`; }).join("")}
-    <div class="card"><h2>Leite de ${monthName(milk.month)}</h2>${on.map((m) => `<div class="row"><span class="stack2"><strong>${esc(m.name)}</strong><span class="hint">Código ${esc(m.link.code)}</span></span><span class="r">${liters(m.total)}<br><span class="hint">Livre: ${liters(m.free)}</span></span></div>`).join("") || '<p class="empty">Nenhum fornecedor vinculado ainda.</p>'}</div>
-    <div class="card"><h2>Lançar litros</h2><p class="hint">Cole uma linha por entrega: código; data; litros. Colar de novo o mesmo dia substitui o valor anterior.</p><form id="fMilk"><br><textarea name="text" rows="7" placeholder="1024; 01/12/2026; 350" aria-label="Entregas de leite"></textarea><p class="err" role="alert"></p><p class="ok" id="milkOk" role="status"></p><button type="submit" class="main">Importar</button></form></div>`;
+    <div class="card"><h2>Leite de ${monthName(milk.month)}</h2>${on.map((m) => `<div class="row"><span class="stack2"><strong>${esc(m.name)}</strong><span class="hint">Código ${esc(m.link.code)}${m.sync ? `, ${m.stale ? "sem resposta do Atlas Milk agora" : "atualizado em " + when(m.updated)}` : ", litros lançados à mão"}</span>${m.over ? `<span class="err">Já antecipou ${liters(m.over)} a mais do que está lançado. Confira as coletas.</span>` : ""}</span><span class="r">${liters(m.total)}<br><span class="hint">Livre: ${liters(m.free)}</span></span><button class="small danger" data-unlink="${esc(m.id)}">Desvincular</button></div>`).join("") || '<p class="empty">Nenhum fornecedor vinculado ainda.</p>'}</div>
+    <div class="card"><h2>Lançar litros à mão</h2><p class="hint">${milk.source ? "Os fornecedores sincronizados não precisam disto. " : ""}Cole uma linha por entrega: código; data; litros. Colar de novo o mesmo dia substitui o valor anterior.</p><form id="fMilk"><br><textarea name="text" rows="7" placeholder="1024; 01/12/2026; 350" aria-label="Entregas de leite"></textarea><p class="err" role="alert"></p><p class="ok" id="milkOk" role="status"></p><button type="submit" class="main">Importar</button></form></div>`;
   },
   auditoria: () => `<div class="card"><h2>Últimos 60 registros</h2>${data.audit.map((a) => `<div class="row"><span class="stack2"><strong>${esc(a.action)}</strong><span class="hint">${esc(a.detail)}</span></span><span class="hint">${esc(a.who)}, ${when(a.at)}</span></div>`).join("") || '<p class="empty">Sem registros.</p>'}</div>`,
-  config: () => `${data.merchants.some((m) => m.waitlist.length) ? `<div class="card"><h2>O que seus lojistas estão pedindo</h2>${Object.entries(data.merchants.flatMap((m) => m.waitlist).reduce((a, k) => ({ ...a, [k]: (a[k] || 0) + 1 }), {})).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<div class="row"><span>${esc(k.replace("-", " "))}</span><strong>${n}</strong></div>`).join("")}</div>` : ""}<div class="card"><h2>Conta que paga as antecipações</h2><p>O valor liberado sai do saldo desta conta e entra na do lojista. Use a sua própria conta. Os juros são a diferença entre o que você libera e o que o pagador te paga no vencimento.</p><br><label>Conta<select id="fund"><option value="">Escolha</option>${data.merchants.filter((m) => m.status === "active").map((m) => `<option value="${esc(m.id)}" ${m.id === fund?.id ? "selected" : ""}>${esc(m.name)}, ${esc(m.email)}</option>`).join("")}</select></label><button class="main" id="fundGo">Salvar conta</button><p class="ok" id="fundOk" role="status"></p></div><div class="card"><h2>Aviso automático de pagamento</h2><p>Cadastra este site na Woovi para receber o aviso assim que um Pix cair. Sem isso, a baixa acontece quando alguém abre a cobrança ou a página de pagamento.</p><br><button class="main" id="hook">Ativar aviso da Woovi</button><p class="ok" id="hookOk" role="status"></p></div>
+  config: () => `${data.merchants.some((m) => m.waitlist.length) ? `<div class="card"><h2>O que seus lojistas estão pedindo</h2>${Object.entries(data.merchants.flatMap((m) => m.waitlist).reduce((a, k) => ({ ...a, [k]: (a[k] || 0) + 1 }), {})).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<div class="row"><span>${esc(k.replace("-", " "))}</span><strong>${n}</strong></div>`).join("")}</div>` : ""}<div class="card"><h2>Conta que paga as antecipações</h2><p>O valor liberado sai do saldo desta conta e entra na do lojista. Use a sua própria conta. Os juros são a diferença entre o que você libera e o que o pagador te paga no vencimento.</p><br><label>Conta<select id="fund"><option value="">Escolha</option>${data.merchants.filter((m) => m.status === "active").map((m) => `<option value="${esc(m.id)}" ${m.id === fund?.id ? "selected" : ""}>${esc(m.name)}, ${esc(m.email)}</option>`).join("")}</select></label><button class="main" id="fundGo">Salvar conta</button><p class="ok" id="fundOk" role="status"></p></div><div class="card"><h2>Ligação com o Atlas Milk</h2><p>Busca o fornecedor pelo código e traz os litros das coletas sozinho. Só leitura: nada é alterado no Atlas Milk.</p><br><label>Endereço do banco do Atlas Milk<input id="src" type="url" autocomplete="off" placeholder="https://" value="${esc(milk.source || "")}"></label><button class="main" id="srcGo">Salvar ligação</button><p class="ok" id="srcOk" role="status"></p></div><div class="card"><h2>Aviso automático de pagamento</h2><p>Cadastra este site na Woovi para receber o aviso assim que um Pix cair. Sem isso, a baixa acontece quando alguém abre a cobrança ou a página de pagamento.</p><br><button class="main" id="hook">Ativar aviso da Woovi</button><p class="ok" id="hookOk" role="status"></p></div>
   <div class="card"><h2>Antes de usar dinheiro real</h2><p>Neste teste, todas as cobranças caem na sua conta do sandbox, e a taxa é só calculada. Em produção, cada lojista precisa ter conta própria na Woovi (BaaS), com a taxa separada pelo Split Partner. O sistema está travado no sandbox até essa etapa.</p></div>`,
 };
+// Mostra o cadastro encontrado antes de aprovar. Sem código digitado, procura pelo CPF da conta.
+async function find(id, code = "") {
+  const box = document.querySelector(`[data-found="${id}"]`), input = document.querySelector(`[data-code="${id}"]`), btn = document.querySelector(`[data-link="${id}"]`);
+  if (!box) return;
+  box.textContent = "Procurando no Atlas Milk…";
+  try {
+    const { items } = await api("GET", `admin/milk/find/${id}?code=${encodeURIComponent(code)}`);
+    if (!box.isConnected || (!code && input.value)) return;
+    if (items.length !== 1) { box.textContent = items.length ? `Este CPF tem ${items.length} cadastros: ${items.map((f) => f.code + ", " + f.name).join("; ")}. Digite o código certo.` : "Nenhum cadastro com o CPF desta conta. Digite o código."; return; }
+    const f = items[0];
+    input.value = f.code;
+    box.innerHTML = `Atlas Milk: <strong>${esc(f.code)}, ${esc(f.name)}</strong>${f.farm ? ", " + esc(f.farm) : ""}. ${!f.active ? '<span class="err">Cadastro inativo.</span>' : f.sameDoc ? '<span class="ok">CPF confere.</span>' : '<span class="err">O CPF da conta é diferente do cadastro. Confirme com ele antes de aprovar.</span>'}`;
+    btn.dataset.found = f.code;
+    btn.textContent = "Aprovar";
+  } catch (e) { box.textContent = e.message; }
+}
+document.addEventListener("input", (e) => {
+  const id = e.target.dataset?.code, btn = id && document.querySelector(`[data-link="${id}"]`);
+  if (btn && milk.source) { delete btn.dataset.found; btn.textContent = "Conferir"; document.querySelector(`[data-found="${id}"]`).textContent = ""; }
+});
 function show(v) {
   view = v;
   $("title").textContent = TITLES[v];
@@ -40,6 +60,8 @@ function show(v) {
   $("view").innerHTML = VIEWS[v]();
   countUp($("view"));
   if (v === "leite") onSubmit($("fMilk"), async (d) => { $("milkOk").textContent = ""; const r = await api("POST", "admin/milk/import", d); await load(); $("milkOk").textContent = `${r.lines} linhas gravadas, de ${r.suppliers} ${r.suppliers === 1 ? "fornecedor" : "fornecedores"}.`; });
+  if ($("srcGo")) $("srcGo").onclick = () => run(async () => { const url = $("src").value.trim(); await api("PUT", "admin/milk/source", { url }); await load(); $("srcOk").textContent = url ? "Ligação salva." : "Ligação desligada."; });
+  if (v === "leite" && milk.source) milk.items.filter((m) => m.link.status === "pending").forEach((m) => find(m.id));
   if ($("fundGo")) $("fundGo").onclick = () => run(async () => { await api("PUT", "admin/fund", { id: $("fund").value }); await load(); $("fundOk").textContent = "Conta salva."; });
   if ($("hook")) $("hook").onclick = (e) => run(async () => {
     e.target.disabled = true;
@@ -53,7 +75,11 @@ $("out").onclick = () => run(async () => { await api("POST", "auth/logout", { ro
 document.querySelector("[data-close]").onclick = () => $("dEdit").close();
 $("view").onclick = (e) => {
   const d = e.target.dataset, f = $("fEdit").elements;
-  if (d.link) run(async () => { await api("POST", "admin/milk/link/" + d.link, { ok: true, code: document.querySelector(`[data-code="${d.link}"]`).value }); await load(); });
+  if (d.link) {
+    const code = document.querySelector(`[data-code="${d.link}"]`).value.trim();
+    if (milk.source && !d.found) return void (code ? find(d.link, code) : run(async () => { throw Error("Digite o código do fornecedor."); }));
+    run(async () => { await api("POST", "admin/milk/link/" + d.link, { ok: true, code: d.found || code }); await load(); });
+  }
   if (d.unlink || d.settle) {
     if (!d.sure) { d.sure = "1"; e.target.textContent = "Confirmar"; return; }
     run(async () => { await (d.unlink ? api("POST", "admin/milk/link/" + d.unlink, { ok: false }) : api("POST", "admin/milk/settle", { month: d.settle })); await load(); });
@@ -74,6 +100,7 @@ $("view").onclick = (e) => {
     if (!isMilk && judging.bps) f2.value = (judging.bps / 100).toFixed(2).replace(".", ",");
     calc();
     $("dOffer").showModal();
+    if (isMilk && !judging.unit) { const id = judging.id; api("GET", `admin/milk/price/${judging.mid}/${judging.month}`).then((r) => { if (r.unit && judging.id === id && !f2.value) { f2.value = (r.unit / 10000).toFixed(4).replace(/0{1,2}$/, "").replace(".", ","); calc(); } }, () => {}); }
   }
   if (d.ok) run(async () => { e.target.disabled = true; await api("PATCH", "admin/merchants/" + d.ok, { status: "active" }); await load(); });
   if (d.edit) {

@@ -4,6 +4,7 @@ import * as store from "../../lib/store.mjs";
 import * as sec from "../../lib/security.mjs";
 import { audit, createCharge, deliver, find, sync, totals, view } from "../../lib/charges.mjs";
 import * as advances from "../../lib/advances.mjs";
+import * as am from "../../lib/atlasmilk.mjs";
 import * as milk from "../../lib/milk.mjs";
 import * as account from "../../lib/account.mjs";
 import { balance, woovi } from "../../lib/woovi.mjs";
@@ -320,12 +321,23 @@ const routes = [
   }],
   ["GET", /^admin\/advances$/, async ({ req }) => { await asAdmin(req); return json({ items: await advances.all(), fund: await advances.funder() }); }],
   ["POST", /^admin\/milk\/link\/([0-9a-f-]{36})$/, async ({ req, args, body }) => { await asAdmin(req); await milk.setLink(args[0], body.ok === true, body.code); return json({ ok: true }); }],
+  ["GET", /^admin\/milk\/find\/([0-9a-f-]{36})$/, async ({ req, args }) => {
+    await asAdmin(req);
+    const m = (await store.get("merchants/" + args[0])) || sec.fail(404, "Conta não encontrada.");
+    return json({ items: await am.lookup(m, sec.text(new URL(req.url).searchParams.get("code") || "", "Código", 0, 20)) });
+  }],
+  ["GET", /^admin\/milk\/price\/([0-9a-f-]{36})\/(\d{4}-\d{2})$/, async ({ req, args }) => {
+    await asAdmin(req);
+    const m = await store.get("merchants/" + args[0]);
+    return json({ unit: m?.milk?.fid ? await am.priceOf(m.milk.fid, args[1]) : 0 });
+  }],
+  ["PUT", /^admin\/milk\/source$/, async ({ req, body }) => { await asAdmin(req); await am.setSource(body.url); return json({ ok: true }); }],
   ["POST", /^admin\/milk\/import$/, async ({ req, body }) => { await asAdmin(req); return json(await milk.load(body.text)); }],
   ["POST", /^admin\/milk\/settle$/, async ({ req, body }) => { await asAdmin(req); return json({ settled: await advances.settleMonth(body.month) }); }],
   ["GET", /^admin\/milk$/, async ({ req }) => {
     await asAdmin(req);
     const list = (await store.list("merchants/", 500)).filter((m) => m.milk && m.milk.status !== "refused");
-    return json({ ...milk.period(), items: await Promise.all(list.map(async (m) => ({ id: m.id, name: m.name, cnpj: m.cnpj, farm: m.milk.farm, asked: m.milk.name, ...(await milk.status(m)) }))) });
+    return json({ ...milk.period(), source: await am.source(), items: await Promise.all(list.map(async (m) => ({ id: m.id, name: m.name, cnpj: m.cnpj, farm: m.milk.farm, asked: m.milk.name, ...(await milk.status(m)) }))) });
   }],
   ["PUT", /^admin\/fund$/, async ({ req, body }) => { await asAdmin(req); await advances.setFunder(body.id); return json({ ok: true }); }],
   ["POST", /^admin\/advances\/([0-9a-f-]{36})\/(offer|refuse|release|settle)$/, async ({ req, args, body }) => {

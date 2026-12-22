@@ -12,9 +12,14 @@ export async function start() {
   setEnvironmentContext({ edgeURL: url, uncachedEdgeURL: url, siteID: "s", token: "t" });
   process.env.WOOVI_APP_ID = "chave-secreta-woovi";
   process.env.ATLAS_CODE = "codigo-admin-de-teste";
+  const milk = { fazendas: {}, coletas: {}, down: false, calls: [] };
   const payments = new Map(), mode = { pay: "ok" }, charges = new Map(), hooks = [], real = globalThis.fetch;
   let posts = 0;
   globalThis.fetch = async (u, o) => {
+    if (String(u).startsWith("https://leite-teste.firebaseio.com/")) {
+      milk.calls.push(o?.method || "GET");
+      return milk.down ? Response.json({}, { status: 500 }) : Response.json(milk[new URL(u).pathname.slice(1, -5)]);
+    }
     if (!String(u).startsWith("https://api.woovi-sandbox.com/")) return real(u, o);
     const p = String(u).split("/api/v1")[1];
     if (p === "/account/") return Response.json({ accounts: [{ accountId: "a", isDefault: true }] });
@@ -42,5 +47,5 @@ export async function start() {
     return c ? Response.json({ charge: c }) : Response.json({ error: "x" }, { status: 404 });
   };
   const { default: handler } = await import("../netlify/functions/api.mjs");
-  return { handler, payments, mode, charges, hooks, posts: () => posts, stop: () => srv.stop(), pay: (id) => { charges.get(id).status = "COMPLETED"; } };
+  return { milk, handler, payments, mode, charges, hooks, posts: () => posts, stop: () => srv.stop(), pay: (id) => { charges.get(id).status = "COMPLETED"; } };
 }
