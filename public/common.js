@@ -86,6 +86,8 @@ const ICON = {
   inicio: "M3 11l9-8 9 8v10h-6v-6H9v6H3z", pix: "M12 3l9 9-9 9-9-9zM8 12h8M13 9l3 3-3 3", cobrancas: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2M20 14v6h-6", integracao: "M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16",
   conta: "M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6", lojistas: "M4 9l2-5h12l2 5M4 9v11h16V9M4 9h16M9 20v-6h6v6", auditoria: "M9 3h11v18H4V8zM8 12h8M8 16h8", config: "M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4",
   antecipar: "M13 2L4 14h7l-1 8 9-12h-7z", antecipacoes: "M13 2L4 14h7l-1 8 9-12h-7z",
+  cartoes: "M3 6h18v13H3zM3 10h18M7 15h4", servicos: "M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM16.5 14v5M14 16.5h5", boleto: "M4 5v14M7 5v14M11 5v14M14 5v14M17 5v14M20 5v14", contas: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6", auto: "M20 12a8 8 0 11-3-6.200M20 3v5h-5", grana: "M3 7h18v11H3zM12 15a2.5 2.5 0 100-5 2.5 2.5 0 000 5z", sobe: "M3 17l6-6 4 4 8-9M15 6h6v6", maq: "M7 3h10v18H7zM10 6h4v4h-4zM10 14h1M13 14h1M10 17h1M13 17h1", escudo: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z", volta: "M4 9h11a5 5 0 010 10H8M8 5L4 9l4 4", gente: "M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2 20c0-4 3-6 7-6s7 2 7 6M16 4a3.5 3.5 0 010 7M18 14c2.5.5 4 2.5 4 6", mundo: "M12 21a9 9 0 100-18 9 9 0 000 18zM3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18",
+  leite: "M9 3h6v3l2 4v11H7V10l2-4zM7 13h10",
   entra: "M12 4v15M5 12l7 7 7-7", sai: "M12 20V5M5 12l7-7 7 7",
 };
 const icon = (k) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k]}"/></svg>`;
@@ -109,3 +111,8 @@ function countUp(root) {
 
 const day = (d) => (d ? d.split("-").reverse().join("/") : "");
 const pct = (bps) => (bps / 100).toLocaleString("pt-BR") + "%";
+
+const MONTHS = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+const monthName = (ym) => MONTHS[+ym.slice(5) - 1];
+const liters = (n) => (n || 0).toLocaleString("pt-BR") + " L";
+const perLiter = (u) => "R$ " + (u / 10000).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 4 });

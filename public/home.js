@@ -24,3 +24,56 @@ if (!calm) {
     if (ch >= t.length) { part++; ch = 0; wait = part >= TERM.length ? 110 : slow ? 14 : 18; }
   }, 32);
 }
+
+// ---------- História na rolagem ----------
+qr($("stepQr"), "EXEMPLO-NAO-PAGAVEL-ATLAS-PAY");
+if (!calm) {
+  // Títulos: cada palavra sai do desfoque.
+  const eyesOn = new IntersectionObserver((l) => l.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("on"); eyesOn.unobserve(e.target); } }), { threshold: .35 });
+  for (const h of document.querySelectorAll("[data-w]")) {
+    let n = 0;
+    const wrap = (node) => { for (const c of [...node.childNodes]) { if (c.nodeType !== 3) { wrap(c); continue; } const f = document.createDocumentFragment(); for (const part of c.textContent.split(/(\s+)/)) { if (!part.trim()) { f.append(part); continue; } const s = document.createElement("span"); s.className = "w"; s.textContent = part; s.style.transitionDelay = n++ * 85 + "ms"; f.append(s); } c.replaceWith(f); } };
+    wrap(h);
+    h.classList.add("words");
+    if (h.tagName !== "H1") eyesOn.observe(h);
+  }
+  setTimeout(() => document.documentElement.classList.add("ready"), 6000);
+
+  const road = document.querySelector(".road"), rail = $("rail"), wire = $("wire"), [w0, w1] = wire.children, stops = [...document.querySelectorAll(".stop")], wide = matchMedia("(min-width: 941px)"), clamp = (v) => Math.max(0, Math.min(1, v));
+  let len = 0, span = 0, busy = false;
+  function lay() {
+    road.classList.toggle("live", wide.matches);
+    if (!wide.matches) { rail.style.transform = ""; road.style.height = ""; return tick(); }
+    span = rail.scrollWidth - innerWidth;
+    road.style.height = innerHeight + span * 1.15 + "px";
+    const W = rail.scrollWidth, y = 40;
+    wire.setAttribute("width", W); wire.setAttribute("height", 80);
+    let d = `M0 ${y}`;
+    stops.forEach((s, i) => { const x = s.offsetLeft + s.offsetWidth / 2, px = i ? stops[i - 1].offsetLeft + s.offsetWidth / 2 : 0, m = (px + x) / 2; d += `C${m} ${y + (i % 2 ? 46 : -46)} ${m} ${y + (i % 2 ? 46 : -46)} ${x} ${y}`; });
+    d += `L${W} ${y}`;
+    w0.setAttribute("d", d); w1.setAttribute("d", d);
+    len = w0.getTotalLength();
+    tick();
+  }
+  function tick() {
+    busy = false;
+    if (wide.matches) {
+      const r = road.getBoundingClientRect(), p = clamp(-r.top / (r.height - innerHeight)), head = clamp(.07 + p * .9);
+      rail.style.transform = `translate3d(${-p * span}px,0,0)`;
+      w1.style.strokeDashoffset = 1 - head;
+      const pt = w0.getPointAtLength(len * head);
+      $("pulse").style.transform = `translate(${pt.x}px,${pt.y}px)`;
+      $("prog").style.transform = `scaleX(${p})`;
+      stops.forEach((s) => s.classList.toggle("lit2", pt.x > s.offsetLeft + s.offsetWidth * .3));
+    }
+    const mg = $("mega").parentNode.getBoundingClientRect();
+    if (mg.bottom > -200 && mg.top < innerHeight + 200) $("mega").style.transform = `translate3d(${(mg.top - innerHeight) * .75 - 40}px,0,0)`;
+    const ps = $("persp").getBoundingClientRect(), k = 1 - clamp((innerHeight - ps.top) / (innerHeight * .85));
+    if (wide.matches) $("persp").firstElementChild.style.transform = `rotateX(${k * 42}deg) rotateY(${-k * 14}deg) scale(${1 - k * .12})`;
+  }
+  const ask = () => { if (!busy) { busy = true; requestAnimationFrame(tick); } };
+  addEventListener("scroll", ask, { passive: true });
+  addEventListener("resize", lay);
+  document.fonts?.ready.then(lay);
+  lay();
+}

@@ -1,6 +1,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { start } from "./helper.mjs";
+import { period, price } from "../lib/milk.mjs";
 import { cnpj, hookUrl, isPrivate } from "../lib/security.mjs";
 
 let env, ip = 0;
@@ -17,6 +18,8 @@ const acc = (n) => ({ name: "Pessoa " + n, company: "Loja " + n, cnpj: "11.222.3
 let a, b, admin, ida, key;
 
 test("cadastro valida dados e começa em análise", async () => {
+  assert.equal((await call("POST", "auth/signup", { ...acc(1), cnpj: "529.982.247-24" })).status, 400);
+  assert.equal((await call("POST", "auth/signup", { ...acc(5), cnpj: "529.982.247-25" })).data.merchant.cnpj, "52998224725");
   assert.equal((await call("POST", "auth/signup", { ...acc(1), cnpj: "11.222.333/0001-80" })).status, 400);
   assert.equal((await call("POST", "auth/signup", { ...acc(1), password: "curta" })).status, 400);
   const r = await call("POST", "auth/signup", acc(1));
@@ -182,6 +185,62 @@ test("antecipação: proposta, PIN, liberação única e isolamento", async () =
   assert.equal((await adm("settle")).status, 200);
   assert.equal((await adm("release")).status, 409);
   assert.equal(await bal(), start + 97500);
+});
+test("leite: regra do dia 25 e conta da taxa fixa", () => {
+  const p = (d) => Object.values(period(d)).join(" ");
+  assert.equal(p("2026-12-24"), "2026-11 2026-12-25");
+  assert.equal(p("2026-12-25"), "2026-12 2027-01-25");
+  assert.equal(p("2026-12-26"), "2026-12 2027-01-25");
+  assert.equal(p("2027-01-24"), "2026-12 2027-01-25");
+  assert.equal(p("2027-01-25"), "2027-01 2027-02-25");
+  assert.equal(p("2027-01-10"), "2026-12 2027-01-25");
+  assert.deepEqual(price(1000, 23500), { unit: 23500, value: 235000, bps: 350, off: 8225, net: 226775 });
+});
+test("leite: vínculo, litros, reserva única e devolução", async () => {
+  const on = async (n) => (await call("POST", "auth/login", { email: acc(n).email, password: acc(n).password })).cookie, x = await on(7), y = await on(8);
+  const list = (await call("GET", "admin/overview", null, { cookie: admin })).data.merchants, of = (n) => list.find((m) => m.email === acc(n).email).id;
+  const adm = (p, b) => call("POST", "admin/milk/" + p, b, { cookie: admin }), ask = (l, k = x) => call("POST", "milk/advance", { liters: l }, { cookie: k });
+  assert.equal((await ask(10)).status, 400);
+  await call("POST", "milk/link", { name: "João do Leite" }, { cookie: x });
+  await call("POST", "milk/link", { name: "Outro" }, { cookie: y });
+  assert.equal((await adm("import", { text: "1;01/01/2026;5" }, { cookie: x })).status, 200);
+  assert.equal((await call("POST", "admin/milk/import", { text: "1;01/01/2026;5" }, { cookie: x })).status, 401);
+  assert.equal((await adm("link/" + of(7), { ok: true, code: "0024" })).status, 200);
+  assert.equal((await adm("link/" + of(8), { ok: true, code: "24" })).status, 409);
+  const { month } = period(), [Y, M] = month.split("-"), text = `codigo;data;litros\n24;01/${M}/${Y};1.000\n24;02/${M}/${Y};500\n24;02/${M}/${Y};100`;
+  assert.equal((await adm("import", { text: text + "\n24;31/02/2026;9" })).status, 400);
+  await adm("import", { text });
+  await adm("import", { text });
+  const st = async () => (await call("GET", "milk", null, { cookie: x })).data;
+  assert.deepEqual([(await st()).total, (await st()).free], [1600, 1600]);
+  const r = await Promise.all([1, 2, 3].map(() => ask(1000)));
+  assert.equal(r.filter((a) => a.status === 201).length, 1);
+  const id = r.find((a) => a.status === 201).data.id;
+  assert.equal((await st()).free, 600);
+  assert.equal((await ask(601)).status, 400);
+  const act = (a, b = {}) => call("POST", `admin/advances/${id}/${a}`, b, { cookie: admin });
+  assert.equal((await act("offer", { bps: 1 })).status, 400);
+  assert.equal((await act("offer", { unit: 500 })).status, 400);
+  const second = (await ask(600)).data.id;
+  assert.equal((await st()).free, 0);
+  await call("POST", `advances/${second}/cancel`, {}, { cookie: x });
+  assert.equal((await st()).free, 600);
+  await act("offer", { unit: 1000 });
+  const a = (await call("GET", "advances", null, { cookie: x })).data.items.find((i) => i.id === id);
+  assert.deepEqual([a.value, a.off, a.net], [10000, 350, 9650]);
+  assert.equal((await call("POST", `advances/${id}/accept`, { pin: "482913" }, { cookie: x })).status, 200);
+  const bal = async () => (await call("GET", "me", null, { cookie: x })).data.account.balance, before = await bal();
+  assert.equal((await act("release")).status, 200);
+  assert.equal(await bal(), before + 9650);
+  assert.equal((await adm("settle", { month })).status, 400);
+  assert.equal((await st()).free, 600);
+});
+test("lista de espera aceita só serviços conhecidos e não repete", async () => {
+  const x = (await call("POST", "auth/login", { email: acc(7).email, password: acc(7).password })).cookie;
+  assert.equal((await call("POST", "waitlist", { service: "qualquer" }, { cookie: x })).status, 400);
+  await call("POST", "waitlist", { service: "cartao-credito", card: "limao" }, { cookie: x });
+  assert.deepEqual((await call("POST", "waitlist", { service: "cartao-credito" }, { cookie: x })).data, { waitlist: ["cartao-credito"], card: "limao" });
+  assert.equal((await call("POST", "waitlist", { service: "cartao-credito" })).status, 401);
 });
 test("administrador e lojista ficam conectados ao mesmo tempo no mesmo navegador", async () => {
   const s = await call("POST", "auth/login", { email: acc(2).email, password: acc(2).password });

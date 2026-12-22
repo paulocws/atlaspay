@@ -4,12 +4,13 @@
   let seen = false;
   try { seen = !!sessionStorage.getItem("atlas-splash"); sessionStorage.setItem("atlas-splash", "1"); } catch {}
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches, fast = seen || el?.dataset.fast !== undefined;
-  const FORM = fast ? 750 : 1700, HOLD = fast ? 250 : 650, OUT = fast ? 350 : 750;
-  if (el && calm) el.remove();
+  const FORM = fast ? 750 : 1700, HOLD = fast ? 250 : 650, OUT = fast ? 350 : 750, INTRO = fast ? 0 : 1250;
+  const ready = () => document.documentElement.classList.add("ready");
+  if (el && calm) { el.remove(); ready(); }
   else if (el) {
     const g = cv.getContext("2d"), dpr = Math.min(devicePixelRatio || 1, 2);
     let W, H, P = [], t0 = 0, out = 0, gone = false;
-    const leave = () => { if (!out) { out = performance.now(); el.classList.add("bye"); setTimeout(() => { gone = true; el.remove(); }, OUT); } };
+    const leave = () => { if (!out) { out = performance.now(); el.classList.add("bye"); ready(); setTimeout(() => { gone = true; el.remove(); }, OUT); } };
     function build() {
       W = cv.width = innerWidth * dpr; H = cv.height = innerHeight * dpr;
       const small = innerWidth < 640, lines = small ? ["ATLAS", "PAY"] : ["ATLAS PAY"], off = document.createElement("canvas"), o = off.getContext("2d", { willReadFrequently: true });
@@ -31,7 +32,7 @@
     function draw(now) {
       if (gone) return;
       requestAnimationFrame(draw);
-      const t = now - t0, p = Math.min(1, t / FORM), q = out ? Math.min(1, (now - out) / OUT) : 0;
+      const all = now - t0, t = Math.max(0, all - INTRO), p = Math.min(1, t / FORM), born = Math.min(1, t / 260), q = out ? Math.min(1, (now - out) / OUT) : 0;
       g.globalCompositeOperation = "source-over";
       g.clearRect(0, 0, W, H);
       g.globalCompositeOperation = "lighter";
@@ -44,16 +45,16 @@
         if (q) { const f = q * q * (1.2 + o.k * 2.4); x += (x - cx) * f; y += (y - cy) * f * 1.5; }
         const glint = Math.max(0, 1 - Math.abs((o.x / W) - ((t - FORM * .9) / 700)) * 9) * (e > .98 ? 1 : 0);
         const s = o.s * (1 + glint * .9 + q);
-        g.globalAlpha = (.28 + .72 * e) * (1 - q);
+        g.globalAlpha = (.28 + .72 * e) * (1 - q) * (INTRO ? born : 1);
         g.fillStyle = glint > .15 ? "#d3ff4d" : o.pay ? "#3dffa4" : e > .9 ? "#d9ffec" : "#5effb1";
         g.fillRect(x - s / 2, y - s / 2, s, s);
       }
-      const n = Math.round((1 - (1 - p) ** 2) * 100);
+      const n = Math.round(Math.min(1, all / (INTRO + FORM)) * 100);
       pc.textContent = n + "%";
       bar.style.transform = `scaleX(${n / 100})`;
       if (t > FORM + HOLD) leave();
     }
-    const go = () => { if (t0) return; build(); t0 = performance.now(); requestAnimationFrame(draw); };
+    const go = () => { if (t0) return; build(); t0 = performance.now(); el.classList.add(fast ? "quick" : "go"); requestAnimationFrame(draw); };
     const font = document.fonts?.load ? document.fonts.load("500 100px Unbounded", "ATLAS PAY").catch(() => {}) : Promise.resolve();
     Promise.race([font, new Promise((r) => setTimeout(r, 900))]).then(go);
     el.addEventListener("pointerdown", leave);

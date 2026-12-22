@@ -4,6 +4,7 @@ import * as store from "../../lib/store.mjs";
 import * as sec from "../../lib/security.mjs";
 import { audit, createCharge, deliver, find, sync, totals, view } from "../../lib/charges.mjs";
 import * as advances from "../../lib/advances.mjs";
+import * as milk from "../../lib/milk.mjs";
 import * as account from "../../lib/account.mjs";
 import { balance, woovi } from "../../lib/woovi.mjs";
 
@@ -11,6 +12,8 @@ const { fail, sha } = sec;
 // Um cookie para cada papel: entrar como administrador não derruba o painel, e vice-versa.
 const COOKIE = { user: "__Host-atlas", admin: "__Host-atlas-admin" };
 const HOURS = { user: 8, admin: 2 };
+// Serviços ainda não lançados: guardam só o interesse do lojista.
+const SOON = ["cartao-credito", "cartao-virtual", "boleto", "contas", "pix-automatico", "emprestimo", "investimentos", "maquininha", "seguros", "cashback", "folha", "cambio"];
 const EVENT = "OPENPIX:CHARGE_COMPLETED";
 
 const json = (data, status = 200, headers = {}) =>
@@ -67,7 +70,7 @@ const tx = ({ dest, refused, ...rest }) => rest;
 const me = async (u, m) => ({
   account: await account.summary(m.id),
   email: u.email, name: u.name,
-  merchant: { name: m.name, cnpj: m.cnpj, status: m.status, fee: m.fee, stats: await totals(m.id), hook: m.hook && { url: m.hook.url } },
+  merchant: { name: m.name, cnpj: m.cnpj, status: m.status, fee: m.fee, stats: await totals(m.id), hook: m.hook && { url: m.hook.url }, waitlist: m.waitlist || [], card: m.card || "esmeralda" },
   keys: m.keys.map(({ id, name, prefix, createdAt }) => ({ id, name, prefix, createdAt })),
 });
 
@@ -79,7 +82,7 @@ const routes = [
     const mid = randomUUID();
     const user = { email: mail, name: sec.text(body.name, "Seu nome", 2, 80), mid, v: 1, createdAt: Date.now() };
     const m = {
-      id: mid, name: sec.text(body.company, "Empresa", 2, 80), cnpj: sec.cnpj(body.cnpj), email: mail, status: "pending",
+      id: mid, name: sec.text(body.company, "Empresa", 2, 80), cnpj: sec.taxId(body.cnpj), email: mail, status: "pending",
       fee: { bps: 99, fixed: 0 }, hook: null, keys: [], createdAt: Date.now(),
     };
     user.pass = await sec.hashPassword(sec.password(body.password));
@@ -179,6 +182,30 @@ const routes = [
   }],
   ["GET", /^account\/history$/, async ({ req }) => { const { m } = await asUser(req); return json({ items: (await account.history(m.id)).map(tx) }); }],
   ["POST", /^account\/history\/([0-9a-f-]{36})\/sync$/, async ({ req, args }) => { const { m } = await asUser(req); return json(tx(await account.settle(m, args[0]))); }],
+  ["GET", /^milk$/, async ({ req }) => { const { m } = await asUser(req); return json(await milk.status(m)); }],
+  ["POST", /^milk\/link$/, async ({ req, body }) => {
+    const { m, who } = await asUser(req);
+    active(m);
+    await sec.limit("link", m.id, 5, 3600);
+    await milk.askLink(m, who, body);
+    return json({ ok: true }, 201);
+  }],
+  ["POST", /^milk\/advance$/, async ({ req, body }) => {
+    const { m, who } = await asUser(req);
+    active(m);
+    await sec.limit("adv", m.id, 20, 3600);
+    return json(await advances.requestMilk(m, who, body.liters), 201);
+  }],
+  ["POST", /^waitlist$/, async ({ req, body }) => {
+    const { m, who } = await asUser(req);
+    await sec.limit("wait", m.id, 40, 3600);
+    if (!SOON.includes(body.service)) fail(400, "Serviço desconhecido.");
+    const card = ["esmeralda", "grafite", "limao"].includes(body.card) ? body.card : undefined;
+    const isNew = !(m.waitlist || []).includes(body.service);
+    const n = await store.update(`merchants/${m.id}`, (d) => ({ ...d, card: card || d.card, waitlist: [...new Set([...(d.waitlist || []), body.service])] }));
+    if (isNew) await audit(who, "servico.interesse", body.service, m.id);
+    return json({ waitlist: n.waitlist, card: n.card || "esmeralda" });
+  }],
   ["GET", /^advances$/, async ({ req }) => { const { m } = await asUser(req); return json({ items: (await advances.mine(m.id)).map(({ fund, ...a }) => a) }); }],
   ["POST", /^advances$/, async ({ req, body }) => {
     const { m, who } = await asUser(req);
@@ -288,15 +315,23 @@ const routes = [
     return json({
       balance: bal, audit: log,
       merchants: merchants.sort((a, b) => b.createdAt - a.createdAt)
-        .map(({ id, name, cnpj, email, status, fee, createdAt }) => ({ id, name, cnpj, email, status, fee, stats: sum(id), createdAt })),
+        .map(({ id, name, cnpj, email, status, fee, createdAt, waitlist = [] }) => ({ id, name, cnpj, email, status, fee, stats: sum(id), createdAt, waitlist })),
     });
   }],
   ["GET", /^admin\/advances$/, async ({ req }) => { await asAdmin(req); return json({ items: await advances.all(), fund: await advances.funder() }); }],
+  ["POST", /^admin\/milk\/link\/([0-9a-f-]{36})$/, async ({ req, args, body }) => { await asAdmin(req); await milk.setLink(args[0], body.ok === true, body.code); return json({ ok: true }); }],
+  ["POST", /^admin\/milk\/import$/, async ({ req, body }) => { await asAdmin(req); return json(await milk.load(body.text)); }],
+  ["POST", /^admin\/milk\/settle$/, async ({ req, body }) => { await asAdmin(req); return json({ settled: await advances.settleMonth(body.month) }); }],
+  ["GET", /^admin\/milk$/, async ({ req }) => {
+    await asAdmin(req);
+    const list = (await store.list("merchants/", 500)).filter((m) => m.milk && m.milk.status !== "refused");
+    return json({ ...milk.period(), items: await Promise.all(list.map(async (m) => ({ id: m.id, name: m.name, cnpj: m.cnpj, farm: m.milk.farm, asked: m.milk.name, ...(await milk.status(m)) }))) });
+  }],
   ["PUT", /^admin\/fund$/, async ({ req, body }) => { await asAdmin(req); await advances.setFunder(body.id); return json({ ok: true }); }],
   ["POST", /^admin\/advances\/([0-9a-f-]{36})\/(offer|refuse|release|settle)$/, async ({ req, args, body }) => {
     await asAdmin(req);
     const [id, act] = args;
-    if (act === "offer") await advances.offer(id, body.bps);
+    if (act === "offer") await advances.offer(id, body);
     if (act === "refuse") await advances.refuse(id, body.reason);
     if (act === "release") await advances.release(id);
     if (act === "settle") await advances.settle(id);
@@ -350,7 +385,7 @@ export default async (req, context) => {
       let body = {};
       if (method !== "GET") {
         const raw = await req.text();
-        if (raw.length > 20000) fail(413, "Pedido grande demais.");
+        if (raw.length > (path === "admin/milk/import" ? 400000 : 20000)) fail(413, "Pedido grande demais.");
         if (raw) try { body = JSON.parse(raw); } catch { fail(400, "JSON inválido."); }
         if (!body || typeof body !== "object" || Array.isArray(body)) fail(400, "Envie um objeto JSON.");
       }
